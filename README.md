@@ -28,6 +28,11 @@ diário de consumo e um painel de estatísticas que evolui a cada registro.
 
 - **Modo offline real** — registrar sem internet e sincronizar depois. *(próxima fase)*
 - **Foto no registro diário** — foto do momento, não só do produto. *(próxima fase)*
+- **Seleção de Monster no diário com marcadores de cor** — mostrar uma ou mais
+  bolinhas de cor ao lado do nome (ex: Branco = branco; Mango Loco = laranja +
+  amarelo), e ordenar a lista pelos mais recentemente consumidos primeiro.
+- **CRUD completo de Monster na UI** — endpoint `DELETE /monsters/{id}` e botões
+  de adicionar/remover lata direto pela tela (com confirmação ao apagar).
 - **Wishlist** — marcar sabores que ainda quer experimentar.
 - **Metas** — "experimentar toda a linha Ultra" etc.
 - **Filtros e busca** no catálogo (cor, linha, cafeína, nota).

@@ -20,7 +20,7 @@ export default function MonsterCard({ monster }: MonsterCardProps) {
           <img
             src={monster.photo_url}
             alt={monster.name}
-            className="h-16 w-16 flex-none rounded-lg object-cover"
+            className="h-16 w-16 flex-none rounded-lg bg-black/20 object-contain p-1"
             loading="lazy"
           />
         ) : (

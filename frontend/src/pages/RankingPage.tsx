@@ -48,7 +48,7 @@ export default function RankingPage() {
                   <img
                     src={m.photo_url}
                     alt={m.name}
-                    className="h-12 w-12 flex-none rounded-md object-cover"
+                    className="h-12 w-12 flex-none rounded-md bg-black/20 object-contain p-1"
                   />
                 ) : (
                   <span

@@ -104,7 +104,7 @@ export default function MonsterDetailPage() {
           <img
             src={monster.photo_url}
             alt={monster.name}
-            className="h-24 w-24 flex-none rounded-lg object-cover"
+            className="h-24 w-24 flex-none rounded-lg bg-black/20 object-contain p-1"
           />
         ) : (
           <div
