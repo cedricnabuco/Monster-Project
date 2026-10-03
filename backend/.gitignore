@@ -1,0 +1,37 @@
+# ─────────────────────────── Backend (Python) ───────────────────────────
+# Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ambientes virtuais
+.venv/
+venv/
+env/
+ENV/
+
+# Empacotamento / build
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Ferramentas / cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+
+# uv / pip
+.python-version
+
+# Banco local de desenvolvimento
+*.sqlite3
+*.db
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
