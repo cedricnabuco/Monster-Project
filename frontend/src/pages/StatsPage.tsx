@@ -126,10 +126,13 @@ export default function StatsPage() {
       {summary && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <SummaryCard label="Consumos" value={summary.total_consumptions} />
-          <SummaryCard label="Provados" value={`${summary.tried_monsters}/${summary.total_monsters}`} />
-          <SummaryCard label="Favorito" value={summary.favorite_monster ?? '—'} />
+          <SummaryCard label="Provados" value={`${summary.total_tried}/${summary.total_monsters}`} />
+          <SummaryCard label="Favorito" value={summary.favorite_monster_name ?? '—'} />
           <SummaryCard label="Cafeína total" value={`${summary.total_caffeine_mg} mg`} />
-          <SummaryCard label="Calorias" value={summary.total_calories} />
+          <SummaryCard
+            label="Média estrelas"
+            value={summary.average_stars != null ? summary.average_stars.toFixed(1) : '—'}
+          />
           <SummaryCard
             label="Streak atual / recorde"
             value={streaks ? `${streaks.current_streak} / ${streaks.best_streak}` : '—'}
@@ -145,7 +148,7 @@ export default function StatsPage() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={overTime}>
               <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-              <XAxis dataKey="date" {...chartAxis} />
+              <XAxis dataKey="day" {...chartAxis} />
               <YAxis allowDecimals={false} {...chartAxis} />
               <Tooltip contentStyle={tooltipStyle} />
               <Line
@@ -186,7 +189,7 @@ export default function StatsPage() {
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={caffeine}>
               <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-              <XAxis dataKey="date" {...chartAxis} />
+              <XAxis dataKey="day" {...chartAxis} />
               <YAxis {...chartAxis} />
               <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(57,255,20,0.08)' }} />
               <Bar dataKey="caffeine_mg" name="Cafeína (mg)" fill={ACCENT} radius={[4, 4, 0, 0]} />

@@ -12,13 +12,13 @@ export interface Review {
 export interface Monster {
   id: number
   name: string
-  line: string
-  color: string
-  flavor: string
-  caffeine_mg: number
-  calories: number
-  sugar_g: number
-  country: string
+  line: string | null
+  color: string | null
+  flavor: string | null
+  caffeine_mg: number | null
+  calories: number | null
+  sugar_g: number | null
+  country: string | null
   photo_url: string | null
   created_at: string
   // The list endpoint embeds the related review (1:1), may be null.
@@ -27,13 +27,13 @@ export interface Monster {
 
 export interface MonsterCreate {
   name: string
-  line: string
-  color: string
-  flavor: string
-  caffeine_mg: number
-  calories: number
-  sugar_g: number
-  country: string
+  line?: string | null
+  color?: string | null
+  flavor?: string | null
+  caffeine_mg?: number | null
+  calories?: number | null
+  sugar_g?: number | null
+  country?: string | null
   photo_url?: string | null
 }
 
@@ -60,12 +60,13 @@ export interface ConsumptionLogCreate {
 }
 
 export interface StatsSummary {
-  total_consumptions: number
   total_monsters: number
-  tried_monsters: number
-  favorite_monster: string | null
+  total_tried: number
+  total_consumptions: number
   total_caffeine_mg: number
-  total_calories: number
+  average_stars: number | null
+  favorite_monster_id: number | null
+  favorite_monster_name: string | null
 }
 
 export interface ConsumptionByMonster {
@@ -75,12 +76,12 @@ export interface ConsumptionByMonster {
 }
 
 export interface ConsumptionOverTimePoint {
-  date: string
+  day: string
   count: number
 }
 
 export interface CaffeineByPeriod {
-  date: string
+  day: string
   caffeine_mg: number
 }
 

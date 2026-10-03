@@ -87,7 +87,7 @@ export default function CatalogPage() {
                 id="name"
                 className="input"
                 required
-                value={form.name}
+                value={form.name ?? ''}
                 onChange={(e) => update('name', e.target.value)}
               />
             </div>
@@ -96,7 +96,7 @@ export default function CatalogPage() {
               <input
                 id="line"
                 className="input"
-                value={form.line}
+                value={form.line ?? ''}
                 onChange={(e) => update('line', e.target.value)}
               />
             </div>
@@ -105,7 +105,7 @@ export default function CatalogPage() {
               <input
                 id="flavor"
                 className="input"
-                value={form.flavor}
+                value={form.flavor ?? ''}
                 onChange={(e) => update('flavor', e.target.value)}
               />
             </div>
@@ -114,7 +114,7 @@ export default function CatalogPage() {
               <input
                 id="country"
                 className="input"
-                value={form.country}
+                value={form.country ?? ''}
                 onChange={(e) => update('country', e.target.value)}
               />
             </div>
@@ -125,7 +125,7 @@ export default function CatalogPage() {
                 type="number"
                 min={0}
                 className="input"
-                value={form.caffeine_mg}
+                value={form.caffeine_mg ?? 0}
                 onChange={(e) => update('caffeine_mg', Number(e.target.value))}
               />
             </div>
@@ -136,7 +136,7 @@ export default function CatalogPage() {
                 type="number"
                 min={0}
                 className="input"
-                value={form.calories}
+                value={form.calories ?? 0}
                 onChange={(e) => update('calories', Number(e.target.value))}
               />
             </div>
@@ -148,7 +148,7 @@ export default function CatalogPage() {
                 min={0}
                 step="0.1"
                 className="input"
-                value={form.sugar_g}
+                value={form.sugar_g ?? 0}
                 onChange={(e) => update('sugar_g', Number(e.target.value))}
               />
             </div>
@@ -158,7 +158,7 @@ export default function CatalogPage() {
                 id="color"
                 type="color"
                 className="input h-10 p-1"
-                value={form.color}
+                value={form.color ?? '#39FF14'}
                 onChange={(e) => update('color', e.target.value)}
               />
             </div>
