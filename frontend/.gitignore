@@ -1,0 +1,36 @@
+# ─────────────────────────── Frontend (Node / Vite) ───────────────────────────
+# Dependências
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+dist/
+dist-ssr/
+build/
+*.local
+
+# Cache de ferramentas
+.vite/
+.eslintcache
+coverage/
+
+# PWA (gerado pelo vite-plugin-pwa)
+dev-dist/
+sw.js
+workbox-*.js
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Editores / SO
+.DS_Store
+*.swp

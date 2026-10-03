@@ -1,0 +1,97 @@
+// Mirrors the backend Pydantic v2 schemas (see backend/app/schemas.py).
+
+export interface Review {
+  id: number
+  monster_id: number
+  tried: boolean
+  stars: number | null
+  note: string | null
+  updated_at: string
+}
+
+export interface Monster {
+  id: number
+  name: string
+  line: string
+  color: string
+  flavor: string
+  caffeine_mg: number
+  calories: number
+  sugar_g: number
+  country: string
+  photo_url: string | null
+  created_at: string
+  // The list endpoint embeds the related review (1:1), may be null.
+  review: Review | null
+}
+
+export interface MonsterCreate {
+  name: string
+  line: string
+  color: string
+  flavor: string
+  caffeine_mg: number
+  calories: number
+  sugar_g: number
+  country: string
+  photo_url?: string | null
+}
+
+export type MonsterUpdate = Partial<MonsterCreate>
+
+export interface ReviewUpsert {
+  tried: boolean
+  stars?: number | null
+  note?: string | null
+}
+
+export interface ConsumptionLog {
+  id: number
+  monster_id: number
+  consumed_at: string
+  situation: string | null
+  created_at: string
+}
+
+export interface ConsumptionLogCreate {
+  monster_id: number
+  situation?: string | null
+  consumed_at?: string | null
+}
+
+export interface StatsSummary {
+  total_consumptions: number
+  total_monsters: number
+  tried_monsters: number
+  favorite_monster: string | null
+  total_caffeine_mg: number
+  total_calories: number
+}
+
+export interface ConsumptionByMonster {
+  monster_id: number
+  monster_name: string
+  count: number
+}
+
+export interface ConsumptionOverTimePoint {
+  date: string
+  count: number
+}
+
+export interface CaffeineByPeriod {
+  date: string
+  caffeine_mg: number
+}
+
+export interface StreakInfo {
+  current_streak: number
+  best_streak: number
+}
+
+export interface ExportBundle {
+  exported_at: string
+  monsters: Monster[]
+  reviews: Review[]
+  logs: ConsumptionLog[]
+}
