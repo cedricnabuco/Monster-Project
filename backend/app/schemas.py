@@ -75,6 +75,7 @@ class ConsumptionLogOut(BaseModel):
     monster_id: int
     consumed_at: datetime
     situation: str | None
+    photo_url: str | None
     created_at: datetime
 
 

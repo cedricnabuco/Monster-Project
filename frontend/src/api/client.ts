@@ -87,6 +87,28 @@ export async function createLog(
   return data
 }
 
+// Attaches a photo to an existing diary entry (multipart upload).
+export async function uploadLogPhoto(
+  logId: number,
+  file: File,
+): Promise<ConsumptionLog> {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await api.post<ConsumptionLog>(`/logs/${logId}/photo`, form, {
+    // Let the browser set the multipart boundary; override the JSON default.
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+// Resolves a photo URL from the API. The backend returns absolute URLs when an
+// object store (R2/B2) is configured, or a relative "/media/..." path in dev —
+// in that case we prefix it with the API base URL so the <img> loads correctly.
+export function resolvePhotoUrl(photoUrl: string): string {
+  if (/^https?:\/\//i.test(photoUrl)) return photoUrl
+  return `${API_BASE_URL.replace(/\/$/, '')}${photoUrl}`
+}
+
 // ── Stats ───────────────────────────────────────────────────────────────────
 export async function getStatsSummary(): Promise<StatsSummary> {
   const { data } = await api.get<StatsSummary>('/stats/summary')
@@ -116,5 +138,27 @@ export async function getStreaks(): Promise<StreakInfo> {
 // ── Export ────────────────────────────────────────────────────────────────
 export async function exportJson(): Promise<ExportBundle> {
   const { data } = await api.get<ExportBundle>('/export/json')
+  return data
+}
+
+// ── Backup (Google Drive) ───────────────────────────────────────────────────
+export interface BackupStatus {
+  configured: boolean
+  interval_hours: number
+}
+
+export interface BackupResult {
+  filename: string
+  file_id: string
+  uploaded_at: string
+}
+
+export async function getBackupStatus(): Promise<BackupStatus> {
+  const { data } = await api.get<BackupStatus>('/backup/status')
+  return data
+}
+
+export async function runBackup(): Promise<BackupResult> {
+  const { data } = await api.post<BackupResult>('/backup/run')
   return data
 }

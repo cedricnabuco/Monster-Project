@@ -24,4 +24,6 @@ COPY alembic.ini ./
 EXPOSE 8000
 
 # Apply migrations, then start the API bound to all interfaces.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# PORT defaults to 8000 (docker-compose) but is honored when the host sets it
+# (e.g. Fly.io injects PORT), so the same image works locally and in the cloud.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

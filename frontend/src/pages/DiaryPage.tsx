@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { createLog, listLogs, listMonsters } from '../api/client'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createLog,
+  listLogs,
+  listMonsters,
+  resolvePhotoUrl,
+  uploadLogPhoto,
+} from '../api/client'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import type { ConsumptionLog, Monster } from '../types'
 
@@ -34,7 +40,28 @@ export default function DiaryPage() {
   const [monsterId, setMonsterId] = useState<number | ''>('')
   const [situation, setSituation] = useState('')
   const [consumedAt, setConsumedAt] = useState(toLocalInputValue(new Date()))
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null
+    setPhoto(file)
+    setPhotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev)
+      return file ? URL.createObjectURL(file) : null
+    })
+  }
+
+  function clearPhoto() {
+    setPhoto(null)
+    setPhotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev)
+      return null
+    })
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
 
   const monsterName = useMemo(() => {
     const map = new Map<number, string>()
@@ -67,14 +94,19 @@ export default function DiaryPage() {
     if (monsterId === '') return
     setSubmitting(true)
     try {
-      const created = await createLog({
+      let created = await createLog({
         monster_id: Number(monsterId),
         situation: situation.trim() || null,
         consumed_at: new Date(consumedAt).toISOString(),
       })
+      if (photo) {
+        // Upload the photo and use the updated log (with photo_url) returned.
+        created = await uploadLogPhoto(created.id, photo)
+      }
       setLogs((prev) => [created, ...prev])
       setSituation('')
       setConsumedAt(toLocalInputValue(new Date()))
+      clearPhoto()
     } catch {
       setError('Não foi possível registrar o consumo.')
     } finally {
@@ -135,6 +167,34 @@ export default function DiaryPage() {
             onChange={(e) => setConsumedAt(e.target.value)}
           />
         </div>
+        <div>
+          <label className="label" htmlFor="photo">Foto (opcional)</label>
+          <input
+            id="photo"
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="input"
+            onChange={handlePhotoChange}
+          />
+          {photoPreview && (
+            <div className="mt-2 flex items-center gap-3">
+              <img
+                src={photoPreview}
+                alt="Prévia da foto"
+                className="h-20 w-20 rounded-lg object-cover"
+              />
+              <button
+                type="button"
+                className="text-sm text-monster-muted underline"
+                onClick={clearPhoto}
+              >
+                Remover foto
+              </button>
+            </div>
+          )}
+        </div>
         <button
           type="submit"
           className="btn-primary self-start"
@@ -163,14 +223,24 @@ export default function DiaryPage() {
                 {formatDay(day)}
               </h3>
               {items.map((log) => (
-                <div key={log.id} className="card flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">
-                      {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
-                    </p>
-                    {log.situation && (
-                      <p className="text-sm text-monster-muted">{log.situation}</p>
+                <div key={log.id} className="card flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    {log.photo_url && (
+                      <img
+                        src={resolvePhotoUrl(log.photo_url)}
+                        alt="Foto do registro"
+                        loading="lazy"
+                        className="h-14 w-14 flex-shrink-0 rounded-lg object-cover"
+                      />
                     )}
+                    <div>
+                      <p className="font-medium">
+                        {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
+                      </p>
+                      {log.situation && (
+                        <p className="text-sm text-monster-muted">{log.situation}</p>
+                      )}
+                    </div>
                   </div>
                   <span className="text-sm text-monster-muted">
                     {formatTime(log.consumed_at)}

@@ -13,6 +13,24 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class Profile(Base):
+    """A user profile (Netflix-style). Groundwork for future multi-user support.
+
+    Not exposed in the API yet. Reviews and consumption logs carry an optional
+    profile_id so the data model is ready; a default profile owns all existing
+    rows until profile selection is actually built.
+    """
+
+    __tablename__ = "profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
+    color: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+
 class Monster(Base):
     """A Monster Energy drink in the catalog."""
 
@@ -57,6 +75,10 @@ class Review(Base):
         nullable=False,
         unique=True,
     )
+    # Groundwork for multi-profile: nullable FK, no behavior change yet.
+    profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     tried: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     stars: Mapped[int | None] = mapped_column(Integer, nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -78,10 +100,15 @@ class ConsumptionLog(Base):
         nullable=False,
         index=True,
     )
+    # Groundwork for multi-profile: nullable FK, no behavior change yet.
+    profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     consumed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False, index=True
     )
     situation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

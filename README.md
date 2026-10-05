@@ -24,10 +24,19 @@ diário de consumo e um painel de estatísticas que evolui a cada registro.
 - **Estatísticas e gráficos** — painel que atualiza automaticamente a cada registro
   (quantidade por sabor, consumo ao longo do tempo, cafeína acumulada, favoritos...).
 
+- **Foto no registro diário** — foto do momento (não só do produto), tirada pela
+  câmera do celular e anexada à entrada do diário.
+- **Backup em nuvem** — envio do backup (`export.json`) para o Google Drive, por
+  botão ("Fazer backup agora") ou agendado.
+- **Deploy** — backend no Fly.io (API + PostgreSQL gerenciado) e frontend PWA na
+  Vercel, acessível fora de casa sem o PC ligado.
+
 ### Ideias futuras (backlog)
 
+- **Perfis (estilo Netflix)** — o modelo de dados já está preparado (tabela
+  `profiles` + `profile_id` nos registros); falta a tela de seleção e a
+  associação por perfil na API. *(terreno pronto)*
 - **Modo offline real** — registrar sem internet e sincronizar depois. *(próxima fase)*
-- **Foto no registro diário** — foto do momento, não só do produto. *(próxima fase)*
 - **Seleção de Monster no diário com marcadores de cor** — mostrar uma ou mais
   bolinhas de cor ao lado do nome (ex: Branco = branco; Mango Loco = laranja +
   amarelo), e ordenar a lista pelos mais recentemente consumidos primeiro.
@@ -128,7 +137,11 @@ Separação entre **o produto** (catálogo) e **o que você consumiu** (registro
 - **Monster** — dados do produto: nome, linha/edição, cor, sabor, cafeína (mg),
   calorias, açúcar, país, foto (opcional).
 - **Review** — sua avaliação de um Monster: experimentado (sim/não), estrelas (1–5), nota pessoal.
-- **ConsumptionLog** — registro diário: qual Monster, data/hora, situação/contexto.
+- **ConsumptionLog** — registro diário: qual Monster, data/hora, situação/contexto
+  e **foto do momento** (opcional).
+- **Profile** — perfil de usuário (groundwork para o modo multiusuário estilo
+  Netflix). Ainda não exposto na API; `Review` e `ConsumptionLog` têm um
+  `profile_id` opcional, e um perfil padrão possui os dados existentes.
 
 Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
@@ -193,6 +206,51 @@ docker compose up --build
 Para validar o arquivo de compose sem subir nada: `docker compose config`.
 O frontend continua rodando localmente com `npm run dev` apontando para
 `http://localhost:8000`.
+
+### 4. Acesso pela rede local (celular na mesma Wi-Fi)
+
+Para usar no celular dentro de casa, sem deploy, rode `start-app.ps1` na raiz
+(clique direito → "Executar com PowerShell"). Ele detecta o IP do PC, grava os
+`.env`, libera o firewall e sobe backend + frontend. O celular acessa
+`http://<ip-do-pc>:5173`. Requer o PC ligado e na mesma rede — para uso fora de
+casa, veja o deploy em produção abaixo.
+
+---
+
+## ☁️ Produção (usar fora de casa, sem o PC ligado)
+
+A aplicação é publicada em serviços gratuitos para ficar acessível de qualquer
+lugar:
+
+- **Backend + PostgreSQL:** Fly.io — passo a passo em [`backend/DEPLOY.md`](backend/DEPLOY.md).
+- **Frontend (PWA):** Vercel — passo a passo em [`frontend/DEPLOY.md`](frontend/DEPLOY.md).
+- **Fotos do diário:** object storage S3-compatível (Cloudflare R2 ou Backblaze
+  B2); sem ele, as fotos ficam só em disco local (dev).
+- **Backup em nuvem:** Google Drive — passo a passo em [`backend/BACKUP.md`](backend/BACKUP.md).
+
+> **Segredos:** connection string do Postgres, chaves do storage e tokens do
+> Drive ficam como *secrets* no Fly.io (`fly secrets set ...`), nunca no Git.
+> O app não tem autenticação por enquanto (uso pessoal, dados não sensíveis);
+> ao implementar perfis, revisitar isso.
+
+### Variáveis de ambiente do backend
+
+| Variável | Para quê | Onde |
+| --- | --- | --- |
+| `DATABASE_URL` | Banco (SQLite em dev, Postgres em prod) | `.env` / secret Fly |
+| `CORS_ORIGINS` | Origens liberadas (CSV ou JSON array) | `.env` / secret Fly |
+| `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_PUBLIC_BASE_URL` | Fotos do diário (R2/B2) | secrets Fly |
+| `STORAGE_LOCAL_DIR`, `MAX_UPLOAD_BYTES` | Fallback local e limite de upload | `.env` |
+| `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`, `GDRIVE_FOLDER_ID` | Backup no Google Drive | secrets Fly |
+| `BACKUP_INTERVAL_HOURS` | Intervalo do backup automático (0 = desliga) | `.env` / secret Fly |
+
+Detalhes e exemplos comentados em [`backend/.env.example`](backend/.env.example).
+
+### Variável de ambiente do frontend
+
+| Variável | Para quê |
+| --- | --- |
+| `VITE_API_URL` | URL pública do backend (ex.: `https://monster-project.fly.dev`) |
 
 ---
 

@@ -1,0 +1,36 @@
+# Mantém a imagem Docker enxuta e evita enviar artefatos locais/segredos.
+# Espelha o .gitignore do backend no que importa para o build.
+
+# Ambientes virtuais e caches
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Empacotamento / build
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Banco local de desenvolvimento (NUNCA vai para a imagem; produção usa Postgres)
+*.sqlite3
+*.db
+
+# Uploads locais de dev
+media/
+
+# Variáveis de ambiente locais e segredos
+.env
+.env.*
+!.env.example
+
+# Config do Fly (não é necessária dentro da imagem)
+fly.toml

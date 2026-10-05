@@ -1,68 +1,45 @@
-// One-off generator for placeholder PWA icons (solid black square with a
-// neon-green border). Produces valid single-color PNGs with zero deps using
-// Node's zlib. Run: node scripts/gen-icons.mjs
-import { writeFileSync, mkdirSync } from 'node:fs'
-import { deflateSync } from 'node:zlib'
+// Gera os ícones do PWA a partir do SVG fonte (public/favicon.svg), usando sharp.
+//
+// Produz:
+//   public/pwa-192x192.png        — ícone padrão 192
+//   public/pwa-512x512.png        — ícone padrão 512 (também usado como maskable)
+//   public/apple-touch-icon.png   — 180x180 para iOS (fundo preto, sem transparência)
+//
+// Como rodar:  node scripts/gen-icons.mjs
+//
+// Observação: o manifest (vite.config.ts) referencia pwa-512x512.png também como
+// "maskable". Para o recorte maskable não cortar o desenho, o SVG já mantém as
+// garras dentro da zona central segura (~80%), então o mesmo 512 serve bem.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+import sharp from 'sharp'
 
-function crc32(buf) {
-  let c = ~0
-  for (let i = 0; i < buf.length; i++) {
-    c ^= buf[i]
-    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1))
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const publicDir = join(__dirname, '..', 'public')
+mkdirSync(publicDir, { recursive: true })
+
+const svg = readFileSync(join(publicDir, 'favicon.svg'))
+
+async function render(size, outName, { background } = {}) {
+  let pipeline = sharp(svg, { density: 384 }).resize(size, size, {
+    fit: 'contain',
+    background: background ?? { r: 0, g: 0, b: 0, alpha: 0 },
+  })
+  if (background) {
+    pipeline = pipeline.flatten({ background })
   }
-  return (~c) >>> 0
+  const buf = await pipeline.png().toBuffer()
+  writeFileSync(join(publicDir, outName), buf)
+  console.log('wrote', outName, `(${buf.length} bytes)`)
 }
 
-function chunk(type, data) {
-  const typeBuf = Buffer.from(type, 'ascii')
-  const lenBuf = Buffer.alloc(4)
-  lenBuf.writeUInt32BE(data.length, 0)
-  const crcBuf = Buffer.alloc(4)
-  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0)
-  return Buffer.concat([lenBuf, typeBuf, data, crcBuf])
-}
+const BLACK = { r: 10, g: 10, b: 10 }
 
-function makePng(size) {
-  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
-  const ihdr = Buffer.alloc(13)
-  ihdr.writeUInt32BE(size, 0)
-  ihdr.writeUInt32BE(size, 4)
-  ihdr[8] = 8 // bit depth
-  ihdr[9] = 2 // color type RGB
-  ihdr[10] = 0
-  ihdr[11] = 0
-  ihdr[12] = 0
+await render(192, 'pwa-192x192.png')
+await render(512, 'pwa-512x512.png')
+// Apple touch icon: iOS ignora transparência e canto arredondado, então achatamos
+// sobre preto para não aparecer fundo branco.
+await render(180, 'apple-touch-icon.png', { background: BLACK })
 
-  const border = Math.max(2, Math.round(size * 0.08))
-  const raw = Buffer.alloc((size * 3 + 1) * size)
-  let pos = 0
-  for (let y = 0; y < size; y++) {
-    raw[pos++] = 0 // filter type none
-    for (let x = 0; x < size; x++) {
-      const edge =
-        x < border || y < border || x >= size - border || y >= size - border
-      if (edge) {
-        raw[pos++] = 0x39
-        raw[pos++] = 0xff
-        raw[pos++] = 0x14
-      } else {
-        raw[pos++] = 0x05
-        raw[pos++] = 0x05
-        raw[pos++] = 0x05
-      }
-    }
-  }
-
-  const idat = deflateSync(raw)
-  return Buffer.concat([
-    sig,
-    chunk('IHDR', ihdr),
-    chunk('IDAT', idat),
-    chunk('IEND', Buffer.alloc(0)),
-  ])
-}
-
-mkdirSync('public', { recursive: true })
-writeFileSync('public/pwa-192x192.png', makePng(192))
-writeFileSync('public/pwa-512x512.png', makePng(512))
 console.log('icons generated')

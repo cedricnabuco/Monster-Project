@@ -35,3 +35,6 @@ htmlcov/
 .env
 .env.*
 !.env.example
+
+# Uploads locais (fallback de dev; produção usa object storage)
+media/

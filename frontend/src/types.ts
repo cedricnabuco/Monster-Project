@@ -50,6 +50,7 @@ export interface ConsumptionLog {
   monster_id: number
   consumed_at: string
   situation: string | null
+  photo_url: string | null
   created_at: string
 }
 

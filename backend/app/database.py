@@ -10,10 +10,22 @@ from app.config import settings
 
 
 def _engine_kwargs(database_url: str) -> dict:
-    """SQLite needs check_same_thread disabled; other backends do not."""
+    """Per-backend engine options.
+
+    SQLite needs check_same_thread disabled. For Postgres (production) we enable
+    resilience options so a brief database hiccup never surfaces as a 500 to the
+    phone:
+      * pool_pre_ping — checks each pooled connection is alive before use and
+        transparently reconnects if the server dropped it (the key protection).
+      * pool_recycle — proactively refreshes connections before the server would
+        time them out.
+    """
     if database_url.startswith("sqlite"):
         return {"connect_args": {"check_same_thread": False}}
-    return {}
+    return {
+        "pool_pre_ping": True,
+        "pool_recycle": 300,
+    }
 
 
 engine = create_engine(settings.DATABASE_URL, **_engine_kwargs(settings.DATABASE_URL))

@@ -97,6 +97,19 @@ def create_log(
     return log
 
 
+def get_log(db: Session, log_id: int) -> models.ConsumptionLog | None:
+    return db.get(models.ConsumptionLog, log_id)
+
+
+def set_log_photo(
+    db: Session, log: models.ConsumptionLog, photo_url: str
+) -> models.ConsumptionLog:
+    log.photo_url = photo_url
+    db.commit()
+    db.refresh(log)
+    return log
+
+
 def list_logs(
     db: Session, day: date | None = None
 ) -> list[models.ConsumptionLog]:
@@ -117,6 +130,16 @@ def all_logs(db: Session) -> list[models.ConsumptionLog]:
 def all_reviews(db: Session) -> list[models.Review]:
     stmt = select(models.Review).order_by(models.Review.monster_id)
     return list(db.scalars(stmt).all())
+
+
+def build_export_bundle(db: Session) -> schemas.ExportBundle:
+    """Full backup bundle: catalog + reviews + logs. Shared by /export and backup."""
+    return schemas.ExportBundle(
+        exported_at=datetime.now(timezone.utc),
+        monsters=list_monsters(db),
+        reviews=all_reviews(db),
+        logs=all_logs(db),
+    )
 
 
 # ──────────────────────────── Stats ────────────────────────────

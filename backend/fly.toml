@@ -1,0 +1,43 @@
+# Monster Project backend — configuração de deploy no Fly.io.
+#
+# Como usar (uma vez só, a partir da pasta backend/):
+#   fly launch --no-deploy          # cria o app a partir deste fly.toml e do Dockerfile
+#   fly postgres create             # cria um Postgres gerenciado (plano gratuito)
+#   fly postgres attach <nome-do-pg>  # injeta DATABASE_URL como secret automaticamente
+#   fly secrets set CORS_ORIGINS="https://SEU-FRONT.vercel.app"
+#   fly deploy                      # build do Dockerfile + migrações (no CMD) + boot
+#
+# IMPORTANTE sobre segredos: NUNCA commite DATABASE_URL, chaves de storage ou
+# tokens do Google Drive aqui. Use sempre `fly secrets set ...` — eles ficam
+# criptografados no Fly.io e são injetados como variáveis de ambiente no runtime.
+
+app = "monster-project-cedric"  # nome único global no Fly.io
+primary_region = "gru"        # São Paulo; use a região mais próxima de você
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # Apenas valores NÃO sensíveis. DATABASE_URL vem do `fly postgres attach`
+  # (secret) e CORS_ORIGINS do `fly secrets set`.
+  PORT = "8000"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # Deixa o app "dormir" quando ocioso e acordar na primeira requisição.
+  # Para uso pessoal esporádico isso mantém o custo em zero.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

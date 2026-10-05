@@ -12,11 +12,13 @@ import {
 } from 'recharts'
 import {
   exportJson,
+  getBackupStatus,
   getByMonster,
   getCaffeine,
   getOverTime,
   getStatsSummary,
   getStreaks,
+  runBackup,
 } from '../api/client'
 import { ErrorState, Loading } from '../components/StateViews'
 import type {
@@ -61,6 +63,9 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [backupConfigured, setBackupConfigured] = useState(false)
+  const [backingUp, setBackingUp] = useState(false)
+  const [backupMsg, setBackupMsg] = useState<string | null>(null)
 
   useEffect(() => {
     async function load() {
@@ -84,7 +89,24 @@ export default function StatsPage() {
       }
     }
     void load()
+    // Descobre se o backup para o Drive está configurado no servidor.
+    void getBackupStatus()
+      .then((status) => setBackupConfigured(status.configured))
+      .catch(() => setBackupConfigured(false))
   }, [])
+
+  async function handleBackup() {
+    setBackingUp(true)
+    setBackupMsg(null)
+    try {
+      const result = await runBackup()
+      setBackupMsg(`Backup enviado ao Drive: ${result.filename}`)
+    } catch {
+      setBackupMsg('Não foi possível fazer o backup agora.')
+    } finally {
+      setBackingUp(false)
+    }
+  }
 
   async function handleExport() {
     setExporting(true)
@@ -111,17 +133,34 @@ export default function StatsPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-bold">Estatísticas</h2>
-        <button
-          type="button"
-          className="btn-ghost"
-          onClick={() => void handleExport()}
-          disabled={exporting}
-        >
-          {exporting ? 'Exportando…' : 'Exportar JSON'}
-        </button>
+        <div className="flex items-center gap-2">
+          {backupConfigured && (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => void handleBackup()}
+              disabled={backingUp}
+            >
+              {backingUp ? 'Enviando…' : 'Fazer backup agora'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => void handleExport()}
+            disabled={exporting}
+          >
+            {exporting ? 'Exportando…' : 'Exportar JSON'}
+          </button>
+        </div>
       </div>
+      {backupMsg && (
+        <p className="text-sm text-monster-muted" role="status">
+          {backupMsg}
+        </p>
+      )}
 
       {summary && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
