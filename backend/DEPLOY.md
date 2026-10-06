@@ -107,17 +107,40 @@ fly ssh console          # shell dentro do container
 
 ## Troubleshooting
 
-**`/health` responde OK mas telas com dados dão erro 500**
-Quase sempre é a máquina do Postgres parada (ela pode parar quando ociosa).
+**`/health` responde OK mas telas com dados dão erro 500 (ou `/health` dá 503)**
+Quase sempre é a máquina do Postgres parada (`STATE = stopped` / `ROLE = error`).
 Verifique e reinicie:
 
 ```powershell
 fly status --app monster-project-cedric-db     # se STATE = stopped / ROLE = error
-fly machine start <ID-da-maquina> --app monster-project-cedric-db
+fly machine start 84ed655a273148 --app monster-project-cedric-db
 ```
 
 Depois que o Postgres fica `started` / `primary` / checks `passing`, a API
 volta a responder.
+
+> **Correção de raiz aplicada (2026-10-06):** a máquina do Postgres vinha
+> caindo sozinha para `stopped`/`error`, derrubando as telas com dados (500).
+> A causa real era o **autostop por ociosidade** do Fly: como o app também
+> dorme, nenhuma conexão ficava ativa, o Fly parava o banco, e a requisição
+> seguinte falhava enquanto ele estava parado (os logs mostram `fast shutdown
+> request` / `administrator command`, não falta de memória). Duas mudanças
+> estabilizaram o banco:
+>
+> ```powershell
+> # 1) desligar o autostop do banco (fica sempre ligado)
+> fly machine update 84ed655a273148 --app monster-project-cedric-db --autostop=off --yes
+> # 2) folga de memória (de 256MB para 512MB)
+> fly machine update 84ed655a273148 --app monster-project-cedric-db --vm-memory 512 --yes
+> ```
+>
+> Para conferir, veja a config da máquina (campos `autostop` devem ser `false`
+> e `guest.memory_mb` = 512):
+> `fly machine status 84ed655a273148 --app monster-project-cedric-db --display-config`
+>
+> **Trade-off:** manter o banco sempre ligado tira o "custo zero" por
+> ociosidade, mas é o que impede o app de quebrar. Uma `shared-cpu-1x`/512MB
+> costuma caber na franquia gratuita do Fly.
 
 **Conexão com o banco falha com "server closed the connection"**
 O Fly injeta a `DATABASE_URL` no esquema `postgres://`, mas o driver é o
@@ -135,5 +158,7 @@ fly ssh console --app monster-project-cedric -C "python -m app.seed"
 ## Estado atual deste deploy
 
 - App: `monster-project-cedric` → https://monster-project-cedric.fly.dev
-- Postgres: `monster-project-cedric-db` (região gru), máquina `84ed655a273148`
+- Postgres: `monster-project-cedric-db` (região gru), máquina `84ed655a273148`, **512 MB**
 - Schema em `0003_profiles_groundwork` (head); catálogo populado (15 Monsters)
+- CORS liberado para `https://frontend-ashy-alpha-93.vercel.app` e `http://localhost:5173`
+- Frontend em produção: https://frontend-ashy-alpha-93.vercel.app (Vercel, time `cosqui-team`)

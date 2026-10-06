@@ -64,3 +64,30 @@ fly secrets set CORS_ORIGINS="https://monster-project.vercel.app,http://localhos
 Como o backend no Fly.io dorme quando ocioso, a primeira chamada após um tempo
 parado leva alguns segundos (cold start). O app apenas mostra o estado de
 carregando por mais tempo nessa primeira requisição; depois fica normal.
+
+## Estado atual deste deploy (2026-10-06)
+
+- **URL pública do app:** https://frontend-ashy-alpha-93.vercel.app
+- Projeto Vercel: `frontend` (time `cosqui-team`), root `frontend/`, framework Vite.
+- `VITE_API_URL` = `https://monster-project-cedric.fly.dev` (build + runtime).
+- CORS já liberado no backend para este domínio.
+
+### Como refazer o deploy (depois de mudar o código)
+
+```powershell
+cd frontend
+vercel deploy --prod --yes -e VITE_API_URL="https://monster-project-cedric.fly.dev" --build-env VITE_API_URL="https://monster-project-cedric.fly.dev"
+```
+
+### Sobre "login" ao abrir o site (Deployment Protection)
+
+A Vercel liga por padrão a **Deployment Protection (Vercel Authentication)**.
+Com ela, as **URLs de deployment específicas** (ex.: `frontend-xxxxx-cosqui-team.vercel.app`)
+pedem login da Vercel — mas o **domínio de produção estável**
+(`https://frontend-ashy-alpha-93.vercel.app`) fica **público**. Use e compartilhe
+sempre o domínio de produção.
+
+Se quiser liberar também as URLs de deployment (ou tiver qualquer tela de login
+ao abrir o site), desligue no painel: **Vercel → Project `frontend` → Settings →
+Deployment Protection → Vercel Authentication → Disabled**. Essa opção não é
+configurável pelo Vercel CLI; só pelo painel.

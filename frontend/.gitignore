@@ -34,3 +34,5 @@ pnpm-debug.log*
 # Editores / SO
 .DS_Store
 *.swp
+
+.vercel
