@@ -76,14 +76,14 @@ def _build_csv(db: Session) -> str:
     # ── Reviews ──
     writer.writerow([])
     writer.writerow(["# reviews"])
-    writer.writerow(["id", "monster_id", "tried", "stars", "note", "updated_at"])
+    writer.writerow(["id", "monster_id", "tried", "half_stars", "note", "updated_at"])
     for r in crud.all_reviews(db):
         writer.writerow(
             [
                 r.id,
                 r.monster_id,
                 r.tried,
-                r.stars if r.stars is not None else "",
+                r.half_stars if r.half_stars is not None else "",
                 r.note or "",
                 _isoformat(r.updated_at),
             ]

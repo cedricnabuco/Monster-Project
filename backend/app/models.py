@@ -58,7 +58,7 @@ class Review(Base):
         unique=True,
     )
     tried: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    stars: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    half_stars: Mapped[int | None] = mapped_column(Integer, nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False

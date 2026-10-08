@@ -41,7 +41,7 @@ class ReviewOut(BaseModel):
     id: int
     monster_id: int
     tried: bool
-    stars: int | None
+    half_stars: int | None
     note: str | None
     updated_at: datetime
 
@@ -57,7 +57,7 @@ class MonsterOut(MonsterBase):
 # ──────────────────────────── Review ────────────────────────────
 class ReviewUpsert(BaseModel):
     tried: bool = True
-    stars: int | None = Field(default=None, ge=1, le=5)
+    half_stars: int | None = Field(default=None, ge=1, le=10)
     note: str | None = None
 
 
@@ -65,6 +65,12 @@ class ReviewUpsert(BaseModel):
 class ConsumptionLogCreate(BaseModel):
     monster_id: int
     situation: str | None = None
+    consumed_at: datetime | None = None
+
+
+class ConsumptionLogUpdate(BaseModel):
+    monster_id: int | None = None
+    situation: str | None = Field(default=None, max_length=500)
     consumed_at: datetime | None = None
 
 
@@ -103,6 +109,11 @@ class ConsumptionOverTime(BaseModel):
 class CaffeineByPeriod(BaseModel):
     day: date
     caffeine_mg: int
+
+
+class ConsumptionByWeek(BaseModel):
+    week_start_date: date
+    count: int
 
 
 class StreakInfo(BaseModel):

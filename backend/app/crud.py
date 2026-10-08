@@ -18,14 +18,23 @@ def _local_day_column():
     (``LOCAL_DAY_OFFSET_MINUTES``) before truncating to a date so that the
     backend groups logs by the same local calendar day as the diary UI.
 
-    ``func.date(..., modifier)`` is portable: SQLite accepts a modifier like
-    ``'-180 minutes'`` directly, and SQLAlchemy renders the same for Postgres
-    (where ``consumed_at`` shifted by an interval also yields the local day).
-    The result still flows through ``_as_date`` for normalization.
+    The expression is dialect-aware so it yields the same local calendar day
+    on both engines the project targets:
+
+    - **SQLite:** ``func.date(consumed_at, '<offset> minutes')`` uses SQLite's
+      native date modifier (e.g. ``'-180 minutes'``).
+    - **Postgres:** shift ``consumed_at`` by the offset as an interval, then
+      truncate to a date via ``func.date(...)``. ``func.make_interval``'s sixth
+      positional argument is ``mins``, so this adds ``offset`` minutes.
+
+    Either return shape flows through ``_as_date`` for normalization (SQLite
+    returns a ``str``, Postgres a ``date``).
     """
     offset = settings.LOCAL_DAY_OFFSET_MINUTES
-    modifier = f"{offset} minutes"
-    return func.date(models.ConsumptionLog.consumed_at, modifier)
+    col = models.ConsumptionLog.consumed_at
+    if settings.DATABASE_URL.startswith("sqlite"):
+        return func.date(col, f"{offset} minutes")
+    return func.date(col + func.make_interval(0, 0, 0, 0, 0, offset))
 
 
 def _local_today() -> date:
@@ -73,6 +82,13 @@ def update_monster(
     return monster
 
 
+def delete_monster(db: Session, monster: models.Monster) -> None:
+    # ORM delete (not a bulk DELETE) so the declared cascade relationships
+    # fire, removing the monster's review and consumption logs.
+    db.delete(monster)
+    db.commit()
+
+
 # ──────────────────────────── Review ────────────────────────────
 def get_review(db: Session, monster_id: int) -> models.Review | None:
     stmt = select(models.Review).where(models.Review.monster_id == monster_id)
@@ -100,10 +116,10 @@ def ranking(db: Session) -> list[models.Monster]:
         select(models.Monster)
         .join(models.Review)
         .options(selectinload(models.Monster.review))
-        .where((models.Review.tried.is_(True)) | (models.Review.stars.isnot(None)))
+        .where((models.Review.tried.is_(True)) | (models.Review.half_stars.isnot(None)))
         .order_by(
-            models.Review.stars.is_(None),
-            models.Review.stars.desc(),
+            models.Review.half_stars.is_(None),
+            models.Review.half_stars.desc(),
             models.Monster.name,
         )
     )
@@ -122,6 +138,34 @@ def create_log(
     db.commit()
     db.refresh(log)
     return log
+
+
+def get_log(db: Session, log_id: int) -> models.ConsumptionLog | None:
+    return db.get(models.ConsumptionLog, log_id)
+
+
+def update_log(
+    db: Session, log: models.ConsumptionLog, data: schemas.ConsumptionLogUpdate
+) -> models.ConsumptionLog:
+    # exclude_unset drops OMITTED fields (not explicit nulls). An explicitly
+    # sent null survives here and must be guarded separately below.
+    fields = data.model_dump(exclude_unset=True)
+    # consumed_at / monster_id are NOT NULL columns: pop any explicitly-sent
+    # null so a client cannot null them. (situation is nullable and keeps an
+    # explicit null -> NULL.)
+    for field in ("monster_id", "consumed_at"):
+        if field in fields and fields[field] is None:
+            fields.pop(field)
+    for field, value in fields.items():
+        setattr(log, field, value)
+    db.commit()
+    db.refresh(log)
+    return log
+
+
+def delete_log(db: Session, log: models.ConsumptionLog) -> None:
+    db.delete(log)
+    db.commit()
 
 
 def list_logs(
@@ -166,8 +210,10 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
         or 0
     )
 
-    average_stars = db.scalar(
-        select(func.avg(models.Review.stars)).where(models.Review.stars.isnot(None))
+    avg_half = db.scalar(
+        select(func.avg(models.Review.half_stars)).where(
+            models.Review.half_stars.isnot(None)
+        )
     )
 
     fav_row = db.execute(
@@ -186,7 +232,7 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
         total_tried=total_tried,
         total_consumptions=total_consumptions,
         total_caffeine_mg=int(total_caffeine),
-        average_stars=round(float(average_stars), 2) if average_stars is not None else None,
+        average_stars=round(float(avg_half) / 2, 2) if avg_half is not None else None,
         favorite_monster_id=fav_row.id if fav_row else None,
         favorite_monster_name=fav_row.name if fav_row else None,
     )
@@ -235,6 +281,29 @@ def caffeine_by_period(db: Session) -> list[schemas.CaffeineByPeriod]:
     return [
         schemas.CaffeineByPeriod(day=_as_date(r.day), caffeine_mg=int(r.caffeine))
         for r in rows
+    ]
+
+
+def consumption_by_week(db: Session) -> list[schemas.ConsumptionByWeek]:
+    """Consumption counts per ISO week, keyed by the week's Monday.
+
+    Days are grouped by the *local* calendar day (via ``_local_day_column``)
+    then bucketed into ISO weeks in pure Python so the result is identical on
+    SQLite and Postgres. Returned ascending by ``week_start_date``.
+    """
+    day_col = _local_day_column()
+    rows = db.execute(
+        select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
+        .group_by(day_col)
+    ).all()
+    weekly: dict[date, int] = {}
+    for r in rows:
+        d = _as_date(r.day)
+        week_start = d - timedelta(days=d.weekday())
+        weekly[week_start] = weekly.get(week_start, 0) + int(r.cnt)
+    return [
+        schemas.ConsumptionByWeek(week_start_date=k, count=weekly[k])
+        for k in sorted(weekly)
     ]
 
 

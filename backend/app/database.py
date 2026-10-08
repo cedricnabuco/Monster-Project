@@ -3,10 +3,31 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
+
+
+@event.listens_for(Engine, "connect")
+def _enable_sqlite_foreign_keys(dbapi_connection, connection_record) -> None:
+    """Enable ``ON DELETE CASCADE`` on SQLite.
+
+    SQLite ships with foreign-key enforcement off by default, so the
+    ``ondelete="CASCADE"`` constraints (and the ORM ``passive_deletes``
+    relationships that defer to them) are silently ignored unless we turn
+    them on per connection. Postgres enforces FKs natively, so this guard is
+    scoped to connections that understand the PRAGMA. Keeps dev/test cascade
+    behavior aligned with production.
+    """
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
+    except Exception:  # noqa: BLE001 — non-SQLite drivers reject the PRAGMA
+        pass
+    finally:
+        cursor.close()
 
 
 def _engine_kwargs(database_url: str) -> dict:

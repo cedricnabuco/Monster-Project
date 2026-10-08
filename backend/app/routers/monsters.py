@@ -1,7 +1,7 @@
 """Monster catalog endpoints."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -51,3 +51,12 @@ def update_monster(
     if monster is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Monster not found")
     return crud.update_monster(db, monster, payload)
+
+
+@router.delete("/{monster_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_monster(monster_id: int, db: Session = Depends(get_db)) -> Response:
+    monster = crud.get_monster(db, monster_id)
+    if monster is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Monster not found")
+    crud.delete_monster(db, monster)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

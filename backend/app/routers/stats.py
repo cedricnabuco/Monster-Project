@@ -1,11 +1,16 @@
 """Statistics and streak endpoints."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
 from app.database import get_db
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
@@ -28,6 +33,18 @@ def over_time(db: Session = Depends(get_db)) -> list:
 @router.get("/caffeine", response_model=list[schemas.CaffeineByPeriod])
 def caffeine(db: Session = Depends(get_db)) -> list:
     return crud.caffeine_by_period(db)
+
+
+@router.get("/by-week", response_model=list[schemas.ConsumptionByWeek])
+def by_week(db: Session = Depends(get_db)) -> list:
+    try:
+        return crud.consumption_by_week(db)
+    except SQLAlchemyError:
+        logger.exception("Failed to compute weekly consumption statistics")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not compute weekly statistics.",
+        )
 
 
 @router.get("/streaks", response_model=schemas.StreakInfo)
