@@ -9,8 +9,18 @@ function toLocalInputValue(date: Date): string {
   return local.toISOString().slice(0, 16)
 }
 
-function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString('pt-BR', {
+export function toLocalDayKey(iso: string): string {
+  const d = new Date(iso)
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function formatDay(dayKey: string): string {
+  const [year, month, day] = dayKey.split('-').map(Number)
+  const localDate = new Date(year, month - 1, day)
+  return localDate.toLocaleDateString('pt-BR', {
     weekday: 'long',
     day: '2-digit',
     month: 'long',
@@ -85,7 +95,7 @@ export default function DiaryPage() {
   const grouped = useMemo(() => {
     const groups: Record<string, ConsumptionLog[]> = {}
     for (const log of logs) {
-      const key = log.consumed_at.slice(0, 10)
+      const key = toLocalDayKey(log.consumed_at)
       ;(groups[key] ??= []).push(log)
     }
     return Object.entries(groups).sort((a, b) => (a[0] < b[0] ? 1 : -1))
