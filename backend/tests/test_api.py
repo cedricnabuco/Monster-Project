@@ -177,3 +177,105 @@ def test_export_json(client):
     assert len(bundle["monsters"]) == 1
     assert len(bundle["reviews"]) == 1
     assert len(bundle["logs"]) == 1
+
+
+def test_streak_counts_multiple_consumptions_per_day(client):
+    """Streak sums total consumptions within consecutive days (rule 1b)."""
+    monster = make_monster(client)
+    mid = monster["id"]
+
+    today = datetime.now(timezone.utc)
+    yesterday = today - timedelta(days=1)
+
+    # 3 consumptions today, 1 yesterday -> window total = 4.
+    for _ in range(3):
+        client.post("/logs", json={"monster_id": mid, "consumed_at": today.isoformat()})
+    client.post("/logs", json={"monster_id": mid, "consumed_at": yesterday.isoformat()})
+
+    data = client.get("/stats/streaks").json()
+    assert data["current_streak"] == 4
+    assert data["best_streak"] == 4
+
+
+def test_streak_empty_day_breaks_sequence(client):
+    """A calendar day with no consumption resets the streak."""
+    monster = make_monster(client)
+    mid = monster["id"]
+
+    today = datetime.now(timezone.utc)
+    # today: 1 consumption; a gap day with none; three days ago: 2 consumptions.
+    three_days_ago = today - timedelta(days=3)
+
+    client.post("/logs", json={"monster_id": mid, "consumed_at": today.isoformat()})
+    for _ in range(2):
+        client.post(
+            "/logs",
+            json={"monster_id": mid, "consumed_at": three_days_ago.isoformat()},
+        )
+
+    data = client.get("/stats/streaks").json()
+    # Current window is only today (yesterday is empty) -> 1.
+    assert data["current_streak"] == 1
+    # Best window is the isolated earlier day with 2 consumptions.
+    assert data["best_streak"] == 2
+
+
+def test_streak_current_zero_when_gap_too_large(client):
+    """current_streak is 0 when the last consumption is older than yesterday."""
+    monster = make_monster(client)
+    mid = monster["id"]
+
+    old = datetime.now(timezone.utc) - timedelta(days=5)
+    for _ in range(2):
+        client.post("/logs", json={"monster_id": mid, "consumed_at": old.isoformat()})
+
+    data = client.get("/stats/streaks").json()
+    assert data["current_streak"] == 0
+    # Best still reflects the historic window (2 consumptions in one day).
+    assert data["best_streak"] == 2
+
+
+def test_streaks_empty(client):
+    """No logs -> both streaks are zero."""
+    data = client.get("/stats/streaks").json()
+    assert data["current_streak"] == 0
+    assert data["best_streak"] == 0
+
+
+def test_local_day_grouping_for_late_night_brt(client):
+    """A late-night BRT consumption groups into its local day, not the UTC day.
+
+    22:30 BRT on 2024-03-01 is 01:30 UTC on 2024-03-02. With the default
+    -180min offset, stats must report it on the local day 2024-03-01.
+    """
+    monster = make_monster(client, caffeine_mg=150)
+    mid = monster["id"]
+
+    # 01:30 UTC on 2024-03-02 == 22:30 on 2024-03-01 in BRT (UTC-3).
+    utc_stamp = datetime(2024, 3, 2, 1, 30, tzinfo=timezone.utc)
+    client.post("/logs", json={"monster_id": mid, "consumed_at": utc_stamp.isoformat()})
+
+    over_time = client.get("/stats/over-time").json()
+    assert over_time[0]["day"] == "2024-03-01"
+
+    caffeine = client.get("/stats/caffeine").json()
+    assert caffeine[0]["day"] == "2024-03-01"
+    assert caffeine[0]["caffeine_mg"] == 150
+
+
+def test_export_csv(client):
+    monster = make_monster(client, name="CSV Monster")
+    mid = monster["id"]
+    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 5, "note": "ok"})
+    client.post("/logs", json={"monster_id": mid, "situation": "test"})
+
+    resp = client.get("/export/csv")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/csv")
+    body = resp.text
+    assert "# monsters" in body
+    assert "# reviews" in body
+    assert "# logs" in body
+    # data present
+    assert "CSV Monster" in body
+    assert "test" in body

@@ -25,7 +25,8 @@ export default function MonsterDetailPage() {
       const data = await getMonster(monsterId)
       setMonster(data)
       setNote(data.review?.note ?? '')
-    } catch {
+    } catch (err) {
+      console.error('Falha ao carregar o Monster:', err)
       setError('Não foi possível carregar este Monster.')
     } finally {
       setLoading(false)
@@ -48,7 +49,8 @@ export default function MonsterDetailPage() {
         note: patch.note ?? review?.note ?? null,
       })
       setMonster({ ...monster, review: updated })
-    } catch {
+    } catch (err) {
+      console.error('Falha ao salvar a avaliação:', err)
       setError('Não foi possível salvar a avaliação.')
     } finally {
       setSavingReview(false)
@@ -63,7 +65,8 @@ export default function MonsterDetailPage() {
       const updated = await updateMonster(monster.id, editForm)
       setMonster({ ...updated, review: monster.review })
       setEditing(false)
-    } catch {
+    } catch (err) {
+      console.error('Falha ao atualizar os dados da lata:', err)
       setError('Não foi possível atualizar os dados da lata.')
     } finally {
       setSavingEdit(false)

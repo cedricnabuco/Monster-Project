@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
+import { getStreaks } from '../api/client'
 
 interface NavItem {
   to: string
@@ -22,12 +23,36 @@ function linkClasses({ isActive }: { isActive: boolean }): string {
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
+  const [currentStreak, setCurrentStreak] = useState<number | null>(null)
+
+  useEffect(() => {
+    let active = true
+    getStreaks()
+      .then((s) => {
+        if (active) setCurrentStreak(s.current_streak)
+      })
+      .catch((err) => {
+        console.error('Falha ao carregar o streak atual:', err)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col">
-      <header className="sticky top-0 z-10 border-b border-monster-border bg-monster-bg/90 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-monster-border bg-monster-bg/90 px-4 py-3 backdrop-blur">
         <h1 className="text-lg font-bold tracking-tight">
           <span className="text-monster-accent">Monster</span> Project
         </h1>
+        {currentStreak != null && currentStreak > 0 && (
+          <span
+            className="flex items-center gap-1 text-sm font-semibold text-monster-accent"
+            title="Streak atual"
+          >
+            🔥 {currentStreak}
+          </span>
+        )}
       </header>
 
       <main className="flex-1 px-4 py-5 pb-24">{children}</main>

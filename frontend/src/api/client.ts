@@ -118,3 +118,9 @@ export async function exportJson(): Promise<ExportBundle> {
   const { data } = await api.get<ExportBundle>('/export/json')
   return data
 }
+
+export async function exportCsv(): Promise<string> {
+  // responseType 'text' keeps the CSV as a plain string (not parsed as JSON).
+  const { data } = await api.get<string>('/export/csv', { responseType: 'text' })
+  return data
+}

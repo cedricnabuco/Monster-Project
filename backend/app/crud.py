@@ -1,12 +1,39 @@
 """Database access and aggregation functions used by the routers."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import models, schemas
+from app.config import settings
+
+
+# ──────────────────────── Timezone helpers ───────────────────────
+def _local_day_column():
+    """SQL expression for the *local* calendar day of ``consumed_at``.
+
+    Timestamps are stored in UTC. We shift them by the configured offset
+    (``LOCAL_DAY_OFFSET_MINUTES``) before truncating to a date so that the
+    backend groups logs by the same local calendar day as the diary UI.
+
+    ``func.date(..., modifier)`` is portable: SQLite accepts a modifier like
+    ``'-180 minutes'`` directly, and SQLAlchemy renders the same for Postgres
+    (where ``consumed_at`` shifted by an interval also yields the local day).
+    The result still flows through ``_as_date`` for normalization.
+    """
+    offset = settings.LOCAL_DAY_OFFSET_MINUTES
+    modifier = f"{offset} minutes"
+    return func.date(models.ConsumptionLog.consumed_at, modifier)
+
+
+def _local_today() -> date:
+    """Return "today" in the configured local offset (not raw UTC)."""
+    now = datetime.now(timezone.utc) + timedelta(
+        minutes=settings.LOCAL_DAY_OFFSET_MINUTES
+    )
+    return now.date()
 
 
 # ──────────────────────────── Monster ────────────────────────────
@@ -183,7 +210,7 @@ def consumption_by_monster(db: Session) -> list[schemas.ConsumptionByMonster]:
 
 
 def consumption_over_time(db: Session) -> list[schemas.ConsumptionOverTime]:
-    day_col = func.date(models.ConsumptionLog.consumed_at)
+    day_col = _local_day_column()
     rows = db.execute(
         select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
         .group_by(day_col)
@@ -195,7 +222,7 @@ def consumption_over_time(db: Session) -> list[schemas.ConsumptionOverTime]:
 
 
 def caffeine_by_period(db: Session) -> list[schemas.CaffeineByPeriod]:
-    day_col = func.date(models.ConsumptionLog.consumed_at)
+    day_col = _local_day_column()
     rows = db.execute(
         select(
             day_col.label("day"),
@@ -212,34 +239,52 @@ def caffeine_by_period(db: Session) -> list[schemas.CaffeineByPeriod]:
 
 
 def streaks(db: Session) -> schemas.StreakInfo:
-    """Compute current and best consecutive-day consumption streaks."""
-    day_col = func.date(models.ConsumptionLog.consumed_at)
-    rows = db.execute(select(day_col).group_by(day_col).order_by(day_col)).all()
-    days = sorted({_as_date(r[0]) for r in rows})
+    """Compute current and best consumption streaks.
+
+    A streak spans consecutive *local* calendar days. Its value is the total
+    number of consumptions within that window (not the number of days): a day
+    with 3 consumptions contributes 3. A calendar day with no consumption
+    breaks the streak. Both ``current`` and ``best`` follow this rule.
+    """
+    day_col = _local_day_column()
+    rows = db.execute(
+        select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
+        .group_by(day_col)
+        .order_by(day_col)
+    ).all()
+    # Map of local day -> number of consumptions that day.
+    counts: dict[date, int] = {_as_date(r.day): int(r.cnt) for r in rows}
+    days = sorted(counts)
 
     if not days:
         return schemas.StreakInfo(current_streak=0, best_streak=0)
 
-    best = 1
-    run = 1
-    for prev, cur in zip(days, days[1:]):
-        if (cur - prev).days == 1:
-            run += 1
+    # Best streak: largest sum of consumption counts over any window of
+    # consecutive calendar days.
+    best = 0
+    run = 0
+    prev: date | None = None
+    for cur in days:
+        if prev is not None and (cur - prev).days == 1:
+            run += counts[cur]
         else:
-            run = 1
+            run = counts[cur]
         best = max(best, run)
+        prev = cur
 
-    # Current streak: consecutive days ending today (or yesterday).
-    today = datetime.now(timezone.utc).date()
+    # Current streak: sum of counts over the consecutive-day window that ends
+    # today (gap == 0) or yesterday (gap == 1). A larger gap means the streak
+    # is broken.
+    today = _local_today()
     last_day = days[-1]
     gap = (today - last_day).days
     if gap > 1:
         current = 0
     else:
-        current = 1
-        for prev, cur in zip(reversed(days[:-1]), reversed(days)):
-            if (cur - prev).days == 1:
-                current += 1
+        current = counts[last_day]
+        for prev_day, cur_day in zip(reversed(days[:-1]), reversed(days)):
+            if (cur_day - prev_day).days == 1:
+                current += counts[prev_day]
             else:
                 break
 

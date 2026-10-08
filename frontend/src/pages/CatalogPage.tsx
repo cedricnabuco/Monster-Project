@@ -30,7 +30,8 @@ export default function CatalogPage() {
     setError(null)
     try {
       setMonsters(await listMonsters())
-    } catch {
+    } catch (err) {
+      console.error('Falha ao carregar o catálogo:', err)
       setError('Não foi possível carregar o catálogo. O backend está rodando?')
     } finally {
       setLoading(false)
@@ -58,7 +59,8 @@ export default function CatalogPage() {
       setMonsters((prev) => [...prev, created])
       setForm(EMPTY_FORM)
       setShowForm(false)
-    } catch {
+    } catch (err) {
+      console.error('Falha ao cadastrar Monster:', err)
       setFormError('Não foi possível cadastrar. Verifique os campos (nome único?).')
     } finally {
       setSubmitting(false)

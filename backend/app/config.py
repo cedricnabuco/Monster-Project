@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     # Origins allowed to call the API (the Vite dev server by default).
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
+    # Offset (in minutes) applied to UTC timestamps when computing the
+    # "local day" used by stats and streak aggregations. This keeps the
+    # backend aligned with the diary, which groups logs by the client's
+    # local calendar day. Default is -180 (BRT, UTC-3). This is a single
+    # server-wide offset, not per-client — fine for a personal app.
+    LOCAL_DAY_OFFSET_MINUTES: int = -180
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

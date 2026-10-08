@@ -14,7 +14,8 @@ export default function RankingPage() {
     async function load() {
       try {
         setMonsters(await getRanking())
-      } catch {
+      } catch (err) {
+        console.error('Falha ao carregar o ranking:', err)
         setError('Não foi possível carregar o ranking.')
       } finally {
         setLoading(false)

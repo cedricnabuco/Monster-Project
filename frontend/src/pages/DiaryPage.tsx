@@ -60,7 +60,8 @@ export default function DiaryPage() {
       setMonsters(ms)
       setLogs(ls)
       if (ms.length > 0 && monsterId === '') setMonsterId(ms[0].id)
-    } catch {
+    } catch (err) {
+      console.error('Falha ao carregar o diário:', err)
       setError('Não foi possível carregar o diário.')
     } finally {
       setLoading(false)
@@ -85,7 +86,8 @@ export default function DiaryPage() {
       setLogs((prev) => [created, ...prev])
       setSituation('')
       setConsumedAt(toLocalInputValue(new Date()))
-    } catch {
+    } catch (err) {
+      console.error('Falha ao registrar o consumo:', err)
       setError('Não foi possível registrar o consumo.')
     } finally {
       setSubmitting(false)
@@ -172,17 +174,22 @@ export default function DiaryPage() {
               <h3 className="text-sm font-semibold capitalize text-monster-accent">
                 {formatDay(day)}
               </h3>
-              {items.map((log) => (
-                <div key={log.id} className="card flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">
-                      {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
-                    </p>
-                    {log.situation && (
-                      <p className="text-sm text-monster-muted">{log.situation}</p>
-                    )}
+              {items.map((log, index) => (
+                <div key={log.id} className="card flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex-none text-sm font-bold text-monster-accent">
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-medium">
+                        {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
+                      </p>
+                      {log.situation && (
+                        <p className="text-sm text-monster-muted">{log.situation}</p>
+                      )}
+                    </div>
                   </div>
-                  <span className="text-sm text-monster-muted">
+                  <span className="flex-none text-sm text-monster-muted">
                     {formatTime(log.consumed_at)}
                   </span>
                 </div>

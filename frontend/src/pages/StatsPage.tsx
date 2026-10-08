@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts'
 import {
+  exportCsv,
   exportJson,
   getByMonster,
   getCaffeine,
@@ -61,6 +62,7 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [exportingCsv, setExportingCsv] = useState(false)
 
   useEffect(() => {
     async function load() {
@@ -77,7 +79,8 @@ export default function StatsPage() {
         setOverTime(ot)
         setCaffeine(caf)
         setStreaks(st)
-      } catch {
+      } catch (err) {
+        console.error('Falha ao carregar estatísticas:', err)
         setError('Não foi possível carregar as estatísticas.')
       } finally {
         setLoading(false)
@@ -99,10 +102,30 @@ export default function StatsPage() {
       a.download = `monster-export-${new Date().toISOString().slice(0, 10)}.json`
       a.click()
       URL.revokeObjectURL(url)
-    } catch {
+    } catch (err) {
+      console.error('Falha ao exportar JSON:', err)
       setError('Não foi possível exportar os dados.')
     } finally {
       setExporting(false)
+    }
+  }
+
+  async function handleExportCsv() {
+    setExportingCsv(true)
+    try {
+      const csv = await exportCsv()
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `monster-export-${new Date().toISOString().slice(0, 10)}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      console.error('Falha ao exportar CSV:', err)
+      setError('Não foi possível exportar os dados.')
+    } finally {
+      setExportingCsv(false)
     }
   }
 
@@ -111,16 +134,26 @@ export default function StatsPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-bold">Estatísticas</h2>
-        <button
-          type="button"
-          className="btn-ghost"
-          onClick={() => void handleExport()}
-          disabled={exporting}
-        >
-          {exporting ? 'Exportando…' : 'Exportar JSON'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => void handleExport()}
+            disabled={exporting}
+          >
+            {exporting ? 'Exportando…' : 'Exportar JSON'}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => void handleExportCsv()}
+            disabled={exportingCsv}
+          >
+            {exportingCsv ? 'Exportando…' : 'Exportar CSV'}
+          </button>
+        </div>
       </div>
 
       {summary && (
@@ -134,8 +167,8 @@ export default function StatsPage() {
             value={summary.average_stars != null ? summary.average_stars.toFixed(1) : '—'}
           />
           <SummaryCard
-            label="Streak atual / recorde"
-            value={streaks ? `${streaks.current_streak} / ${streaks.best_streak}` : '—'}
+            label="Recorde de streak"
+            value={streaks ? streaks.best_streak : '—'}
           />
         </div>
       )}
@@ -169,13 +202,26 @@ export default function StatsPage() {
         {byMonster.length === 0 ? (
           <p className="text-sm text-monster-muted">Sem dados ainda.</p>
         ) : (
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={byMonster}>
+          <ResponsiveContainer
+            width="100%"
+            height={Math.max(220, byMonster.length * 34)}
+          >
+            <BarChart
+              data={byMonster}
+              layout="vertical"
+              margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
+            >
               <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-              <XAxis dataKey="monster_name" {...chartAxis} />
-              <YAxis allowDecimals={false} {...chartAxis} />
+              <XAxis type="number" allowDecimals={false} {...chartAxis} />
+              <YAxis
+                type="category"
+                dataKey="monster_name"
+                width={120}
+                interval={0}
+                {...chartAxis}
+              />
               <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(57,255,20,0.08)' }} />
-              <Bar dataKey="count" name="Consumos" fill={ACCENT} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="count" name="Consumos" fill={ACCENT} radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
