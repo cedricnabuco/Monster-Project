@@ -29,5 +29,6 @@ exports/
 *.dump
 
 # Kiro / worktrees
+.kiro/
 .worktrees/
 .agents/

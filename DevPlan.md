@@ -13,6 +13,28 @@ funcionalidades planejadas para fases posteriores.
 
 ---
 
+## ✅ Já implementado
+
+Lote de **correções + quick wins de UI**:
+
+- **Numeração de Monsters no diário** — cada registro exibe um índice (1..n) dentro do dia.
+- **Melhoria do gráfico de consumo por Monster** — agora em barras horizontais
+  (`layout="vertical"`, eixo categórico com `interval={0}`), mostrando todos os sabores
+  sem corte.
+- **Rework do streak** — o *streak atual* foi para o header (canto superior direito) e o
+  painel de estatísticas mostra só o *recorde*. Além disso, a **regra mudou**: o streak
+  agora conta o total de Monsters consumidos dentro de dias consecutivos (vários no mesmo
+  dia somam), não apenas o número de dias.
+- **Inconsistência de fuso** — `streaks`, `consumption_over_time` e `caffeine_by_period`
+  agora agrupam pelo **dia local** (offset configurável `LOCAL_DAY_OFFSET_MINUTES`, default
+  BRT/-180), alinhado ao diário. "Hoje" no streak também usa esse offset.
+- **Export CSV** — novo `GET /export/csv` (`StreamingResponse`) com seções de monsters,
+  reviews e logs; botão "Exportar CSV" no painel de estatísticas.
+- **Logar erros no console** — as páginas do frontend passaram a logar o erro com
+  `console.error` além da mensagem amigável.
+
+---
+
 ## 🧭 Backlog de funcionalidades
 
 ### Diário — registro e edição
@@ -26,9 +48,7 @@ funcionalidades planejadas para fases posteriores.
   registro já existente.
   - O modelo já suporta; falta a API. Adicionar `PATCH /logs/{id}` e `DELETE /logs/{id}`
     em `routers/logs.py` + modo de edição em `DiaryPage.tsx`. Incluir teste em `test_api.py`.
-- **Numeração de Monsters no diário** — exibir um número/índice para cada registro
-  na lista do diário.
-  - _Quick win:_ puramente UI em `DiaryPage.tsx`, sem mudança de API/modelo.
+- ✅ ~~**Numeração de Monsters no diário**~~ — _implementado._
 
 ### Estatísticas e gráficos
 
@@ -40,17 +60,10 @@ funcionalidades planejadas para fases posteriores.
   - Novo endpoint `GET /stats/by-week` (hoje `over-time` é por dia). Atenção à agregação
     por semana: `strftime('%Y-%W')` no SQLite vs. `date_trunc('week')` no Postgres —
     abstrair como já se faz em `_as_date`.
-- **Melhoria do gráfico de consumo por Monster** — hoje não dá para ver todos os
-  sabores; ajustar o gráfico para exibir todos de forma legível.
-  - _Quick win:_ o backend já devolve todos os sabores; é só o eixo X do Recharts em
-    `StatsPage.tsx`. Usar `angle`/`textAnchor`/`interval={0}` ou barras horizontais
-    (`layout="vertical"`).
-- **Rework do streak** — nas stats mostrar apenas o *melhor* streak; exibir o
-  *streak atual* no canto superior direito do topo.
-  - _Quick win de UI:_ `/stats/streaks` já devolve `current` + `best`. Mover o *atual*
-    para o `header` em `Layout.tsx` e deixar só o *melhor* em `StatsPage`.
-  - ⚠️ Resolver junto a **inconsistência de fuso** (ver seção "Correções"): o streak é
-    calculado em UTC enquanto o diário já usa dia local.
+- ✅ ~~**Melhoria do gráfico de consumo por Monster**~~ — _implementado (barras
+  horizontais mostrando todos os sabores)._
+- ✅ ~~**Rework do streak**~~ — _implementado (atual no header, recorde nas stats; nova
+  regra de soma de consumos; fuso corrigido)._
 
 ### Avaliações
 
@@ -64,20 +77,16 @@ funcionalidades planejadas para fases posteriores.
 
 ## 🐛 Correções e inconsistências (achadas na análise)
 
-- **Inconsistência de fuso horário (prioridade).** `crud.streaks`,
-  `consumption_over_time` e `caffeine_by_period` agrupam por `func.date(consumed_at)`,
-  que opera sobre o valor **UTC**. O diário já foi corrigido para **dia local**
-  (`toLocalDayKey`). Resultado: um consumo às 22:30 BRT conta num dia no diário e noutro
-  no streak/gráficos. Tratar o fuso de forma consistente no backend — fazer junto do
-  rework do streak.
-- **Export CSV ausente.** O README promete `export.json` **e CSV**, mas só existe
-  `GET /export/json`. Adicionar `GET /export/csv` reusando `crud.all_logs/all_reviews/
-  list_monsters` + `StreamingResponse`.
+- ✅ ~~**Inconsistência de fuso horário.**~~ _Corrigido:_ `crud.streaks`,
+  `consumption_over_time` e `caffeine_by_period` agora agrupam pelo **dia local** via
+  offset configurável (`LOCAL_DAY_OFFSET_MINUTES`, default -180/BRT), alinhado ao diário.
+- ✅ ~~**Export CSV ausente.**~~ _Implementado:_ `GET /export/csv` (`StreamingResponse`
+  reusando `crud.list_monsters/all_reviews/all_logs`).
 - **`color` ambíguo.** O seed grava nomes em PT ("Preto/Prata") e o form grava hex; nomes
   em PT não são cores CSS válidas e caem no fallback. **(decidir)** normalizar `color`
   para hex (ou adicionar `color_hex`) — pré-requisito das bolinhas de cor no diário.
-- **Logar erros no console.** As páginas capturam erro com mensagem genérica e descartam o
-  detalhe; logar `err` ajudaria a depurar.
+- ✅ ~~**Logar erros no console.**~~ _Feito:_ as páginas agora logam `err` com
+  `console.error` além da mensagem amigável.
 
 ---
 
@@ -123,10 +132,14 @@ funcionalidades planejadas para fases posteriores.
 
 ## 🗺️ Ordem de ataque sugerida
 
-1. **Quick wins de UI** (numeração no diário, eixo do gráfico por monster, mover streak
-   atual para o topo) — alto valor, zero mudança de schema.
-2. **Trilha de volume/mL** (campo + migração + total nas stats) — desbloqueia dois itens.
-3. **Editar/apagar log** e **`DELETE /monsters`** — CRUD direto sobre modelo que já suporta.
-4. **Meia estrela** e **gráfico semanal** — exigem decisão de tipo/agregação.
-5. **Inconsistência de fuso** — junto do rework do streak (mesma raiz).
-6. **Offline, foto no diário e gamificação** — fases posteriores.
+> ✅ Já feito: quick wins de UI (numeração no diário, eixo do gráfico por monster, streak
+> atual no topo), inconsistência de fuso + rework do streak, export CSV e log de erros.
+
+Próximos passos:
+
+1. **Trilha de volume/mL** (campo + migração + total nas stats) — desbloqueia dois itens.
+2. **Editar/apagar log** e **`DELETE /monsters`** — CRUD direto sobre modelo que já suporta.
+3. **Meia estrela** e **gráfico semanal** — exigem decisão de tipo/agregação.
+4. **`color` ambíguo** — normalizar para hex (ou `color_hex`); pré-requisito das bolinhas
+   de cor no diário.
+5. **Offline, foto no diário e gamificação** — fases posteriores.

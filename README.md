@@ -20,12 +20,16 @@ diário de consumo e um painel de estatísticas que evolui a cada registro.
 - **Ranking** — classificação de todos os Monsters que você já tomou, ordenados pela sua nota.
 - **Diário de consumo** — toda vez que tomar um Monster, você abre o app, escolhe qual foi
   e registra a situação (contexto, humor, local etc.).
-- **Streaks** — contagem de dias seguidos em que você registrou pelo menos um Monster.
+- **Streaks** — sequência de dias consecutivos com consumo registrado. O valor é o
+  total de Monsters tomados dentro da sequência (vários no mesmo dia somam); um dia
+  sem registro quebra a sequência. O **streak atual** aparece no topo (header) e o
+  **recorde** fica no painel de estatísticas.
 - **Estatísticas e gráficos** — painel que atualiza automaticamente a cada registro
   (quantidade por sabor, consumo ao longo do tempo, cafeína acumulada, favoritos...).
+  Agregações por dia usam o **dia local** (mesmo critério do diário).
 
 > 💡 As ideias futuras e o backlog do projeto estão em
-> [PLANO_DE_DESENVOLVIMENTO.md](./PLANO_DE_DESENVOLVIMENTO.md).
+> [DevPlan.md](./DevPlan.md).
 
 ---
 
@@ -74,7 +78,8 @@ Graças ao SQLAlchemy, o código é o mesmo nos dois ambientes — muda só a co
 ### Persistência, back-up e exportação
 
 - **Persistência:** banco PostgreSQL (ou SQLite em dev).
-- **Exportar dados:** endpoint que gera `export.json` (e CSV) com catálogo + registros.
+- **Exportar dados:** endpoints `GET /export/json` e `GET /export/csv` com catálogo
+  (monsters), avaliações (reviews) e registros (logs).
 - **Back-up em nuvem:** (1) banco gerenciado com back-up automático e (2) dump
   periódico enviado para um storage de objetos. Se o celular for perdido, os dados
   permanecem na nuvem — o celular é só uma janela para eles.
