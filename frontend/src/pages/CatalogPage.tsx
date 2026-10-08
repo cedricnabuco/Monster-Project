@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { createMonster, listMonsters } from '../api/client'
+import { createMonster, deleteMonster, listMonsters } from '../api/client'
+import ConfirmDialog from '../components/ConfirmDialog'
 import MonsterCard from '../components/MonsterCard'
-import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { EmptyState, ErrorState, InfoState, Loading } from '../components/StateViews'
 import type { Monster, MonsterCreate } from '../types'
 
 const EMPTY_FORM: MonsterCreate = {
@@ -24,6 +25,9 @@ export default function CatalogPage() {
   const [form, setForm] = useState<MonsterCreate>(EMPTY_FORM)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [pendingId, setPendingId] = useState<number | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   async function load() {
     setLoading(true)
@@ -64,6 +68,28 @@ export default function CatalogPage() {
       setFormError('Não foi possível cadastrar. Verifique os campos (nome único?).')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const deletingMonster =
+    deletingId != null ? monsters.find((m) => m.id === deletingId) ?? null : null
+
+  async function handleConfirmDelete() {
+    if (deletingId == null) return
+    const id = deletingId
+    setDeletingId(null)
+    setPendingId(id)
+    setError(null)
+    setSuccessMessage(null)
+    try {
+      await deleteMonster(id, { timeout: 10000 })
+      setMonsters((prev) => prev.filter((m) => m.id !== id))
+      setSuccessMessage('Monster apagado.')
+    } catch (err) {
+      console.error('Falha ao apagar o Monster:', err)
+      setError('Não foi possível apagar o Monster. Tente novamente.')
+    } finally {
+      setPendingId(null)
     }
   }
 
@@ -189,6 +215,8 @@ export default function CatalogPage() {
         </form>
       )}
 
+      {successMessage && <InfoState message={successMessage} />}
+
       {loading ? (
         <Loading />
       ) : error ? (
@@ -198,10 +226,33 @@ export default function CatalogPage() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {monsters.map((m) => (
-            <MonsterCard key={m.id} monster={m} />
+            <MonsterCard
+              key={m.id}
+              monster={m}
+              onDelete={(mon) => {
+                setSuccessMessage(null)
+                setDeletingId(mon.id)
+              }}
+              deleting={pendingId === m.id}
+            />
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={deletingId !== null}
+        title="Apagar Monster?"
+        body={
+          <>
+            Apagar <strong>{deletingMonster?.name ?? 'este Monster'}</strong> também
+            remove a sua avaliação e todos os registros de consumo. Esta ação não
+            pode ser desfeita.
+          </>
+        }
+        confirmLabel="Apagar"
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setDeletingId(null)}
+      />
     </section>
   )
 }

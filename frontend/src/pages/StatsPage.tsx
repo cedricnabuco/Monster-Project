@@ -14,6 +14,7 @@ import {
   exportCsv,
   exportJson,
   getByMonster,
+  getByWeek,
   getCaffeine,
   getOverTime,
   getStatsSummary,
@@ -23,6 +24,7 @@ import { ErrorState, Loading } from '../components/StateViews'
 import type {
   CaffeineByPeriod,
   ConsumptionByMonster,
+  ConsumptionByWeek,
   ConsumptionOverTimePoint,
   StatsSummary,
   StreakInfo,
@@ -63,6 +65,9 @@ export default function StatsPage() {
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportingCsv, setExportingCsv] = useState(false)
+  const [weekly, setWeekly] = useState<ConsumptionByWeek[]>([])
+  const [weeklyLoading, setWeeklyLoading] = useState(true)
+  const [weeklyError, setWeeklyError] = useState<string | null>(null)
 
   useEffect(() => {
     async function load() {
@@ -87,6 +92,20 @@ export default function StatsPage() {
       }
     }
     void load()
+  }, [])
+
+  useEffect(() => {
+    async function loadWeekly() {
+      try {
+        setWeekly(await getByWeek())
+      } catch (err) {
+        console.error('Falha ao carregar o consumo semanal:', err)
+        setWeeklyError('Não foi possível carregar o consumo semanal.')
+      } finally {
+        setWeeklyLoading(false)
+      }
+    }
+    void loadWeekly()
   }, [])
 
   async function handleExport() {
@@ -193,6 +212,38 @@ export default function StatsPage() {
                 dot={{ r: 3, fill: ACCENT }}
               />
             </LineChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+
+      <div className="card">
+        <h3 className="mb-3 font-semibold">Consumos por semana</h3>
+        {weeklyLoading ? (
+          <Loading />
+        ) : weeklyError ? (
+          <p className="text-sm text-red-400">{weeklyError}</p>
+        ) : weekly.length === 0 ? (
+          <p className="text-sm text-monster-muted">Sem dados ainda.</p>
+        ) : (
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={weekly}>
+              <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
+              <XAxis
+                dataKey="week_start_date"
+                // Parse as local midnight (no 'Z') so the dd/MM label matches the
+                // ISO week-start date the backend sent, free of UTC shifting.
+                tickFormatter={(value: string) => {
+                  const d = new Date(value + 'T00:00:00')
+                  const dd = String(d.getDate()).padStart(2, '0')
+                  const mm = String(d.getMonth() + 1).padStart(2, '0')
+                  return `${dd}/${mm}`
+                }}
+                {...chartAxis}
+              />
+              <YAxis allowDecimals={false} {...chartAxis} />
+              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(57,255,20,0.08)' }} />
+              <Bar dataKey="count" name="Consumos" fill={ACCENT} radius={[4, 4, 0, 0]} />
+            </BarChart>
           </ResponsiveContainer>
         )}
       </div>

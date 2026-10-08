@@ -19,6 +19,14 @@ export function ErrorState({ message = 'Algo deu errado.' }: MessageProps) {
   )
 }
 
+export function InfoState({ message = 'Pronto!' }: MessageProps) {
+  return (
+    <div className="card border-green-800/60 bg-green-950/30 text-green-300">
+      {message}
+    </div>
+  )
+}
+
 export function EmptyState({ message = 'Nada por aqui ainda.' }: MessageProps) {
   return (
     <div className="card border-dashed text-center text-monster-muted">

@@ -60,7 +60,7 @@ export default function RankingPage() {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{m.name}</p>
-                  <StarRating value={m.review?.stars ?? null} size="sm" />
+                  <StarRating value={m.review?.half_stars ?? null} size="sm" />
                   {m.review?.note && (
                     <p className="mt-1 truncate text-xs text-monster-muted">
                       {m.review.note}

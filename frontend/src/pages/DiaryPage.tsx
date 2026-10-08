@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createLog, listLogs, listMonsters } from '../api/client'
+import {
+  createLog,
+  deleteLog,
+  listLogs,
+  listMonsters,
+  updateLog,
+} from '../api/client'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
-import type { ConsumptionLog, Monster } from '../types'
+import type { ConsumptionLog, ConsumptionLogUpdate, Monster } from '../types'
 
 function toLocalInputValue(date: Date): string {
   const offset = date.getTimezoneOffset()
@@ -45,6 +52,15 @@ export default function DiaryPage() {
   const [situation, setSituation] = useState('')
   const [consumedAt, setConsumedAt] = useState(toLocalInputValue(new Date()))
   const [submitting, setSubmitting] = useState(false)
+
+  // Per-log edit/delete state.
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editMonsterId, setEditMonsterId] = useState<number | ''>('')
+  const [editSituation, setEditSituation] = useState('')
+  const [editConsumedAt, setEditConsumedAt] = useState('')
+  const [editError, setEditError] = useState<string | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
 
   const monsterName = useMemo(() => {
     const map = new Map<number, string>()
@@ -91,6 +107,71 @@ export default function DiaryPage() {
       setError('Não foi possível registrar o consumo.')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  function startEdit(log: ConsumptionLog) {
+    setEditingId(log.id)
+    setEditMonsterId(log.monster_id)
+    setEditSituation(log.situation ?? '')
+    setEditConsumedAt(toLocalInputValue(new Date(log.consumed_at)))
+    setEditError(null)
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setEditError(null)
+  }
+
+  async function handleEditSubmit(e: React.FormEvent, log: ConsumptionLog) {
+    e.preventDefault()
+    if (editMonsterId === '') {
+      setEditError('Selecione um Monster.')
+      return
+    }
+    if (!editConsumedAt || Number.isNaN(new Date(editConsumedAt).getTime())) {
+      setEditError('Informe uma data e hora válidas.')
+      return
+    }
+
+    // Send only the fields that actually changed.
+    const payload: ConsumptionLogUpdate = {}
+    if (Number(editMonsterId) !== log.monster_id) {
+      payload.monster_id = Number(editMonsterId)
+    }
+    const trimmedSituation = editSituation.trim() || null
+    if (trimmedSituation !== (log.situation ?? null)) {
+      payload.situation = trimmedSituation
+    }
+    const newConsumedAt = new Date(editConsumedAt).toISOString()
+    if (newConsumedAt !== new Date(log.consumed_at).toISOString()) {
+      payload.consumed_at = newConsumedAt
+    }
+
+    setSavingEdit(true)
+    try {
+      const updated = await updateLog(log.id, payload)
+      setLogs((prev) => prev.map((l) => (l.id === log.id ? updated : l)))
+      setEditingId(null)
+      setEditError(null)
+    } catch (err) {
+      console.error('Falha ao atualizar o consumo:', err)
+      setError('Não foi possível atualizar o consumo.')
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (deletingId == null) return
+    const id = deletingId
+    setDeletingId(null)
+    try {
+      await deleteLog(id)
+      setLogs((prev) => prev.filter((l) => l.id !== id))
+    } catch (err) {
+      console.error('Falha ao apagar o consumo:', err)
+      setError('Não foi possível apagar o consumo.')
     }
   }
 
@@ -174,30 +255,111 @@ export default function DiaryPage() {
               <h3 className="text-sm font-semibold capitalize text-monster-accent">
                 {formatDay(day)}
               </h3>
-              {items.map((log, index) => (
-                <div key={log.id} className="card flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex-none text-sm font-bold text-monster-accent">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
-                      </p>
-                      {log.situation && (
-                        <p className="text-sm text-monster-muted">{log.situation}</p>
-                      )}
+              {items.map((log, index) =>
+                editingId === log.id ? (
+                  <form
+                    key={log.id}
+                    onSubmit={(e) => void handleEditSubmit(e, log)}
+                    className="card flex flex-col gap-3"
+                  >
+                    <div>
+                      <label className="label">Qual Monster?</label>
+                      <select
+                        className="input"
+                        value={editMonsterId}
+                        onChange={(e) =>
+                          setEditMonsterId(e.target.value ? Number(e.target.value) : '')
+                        }
+                      >
+                        <option value="" disabled>
+                          Selecione…
+                        </option>
+                        {monsters.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label">Situação</label>
+                      <input
+                        className="input"
+                        value={editSituation}
+                        onChange={(e) => setEditSituation(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="label">Quando</label>
+                      <input
+                        type="datetime-local"
+                        className="input"
+                        value={editConsumedAt}
+                        onChange={(e) => setEditConsumedAt(e.target.value)}
+                      />
+                    </div>
+                    {editError && <p className="text-sm text-red-400">{editError}</p>}
+                    <div className="flex justify-end gap-2">
+                      <button type="button" className="btn-ghost" onClick={cancelEdit}>
+                        Cancelar
+                      </button>
+                      <button type="submit" className="btn-primary" disabled={savingEdit}>
+                        {savingEdit ? 'Salvando…' : 'Salvar'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div key={log.id} className="card flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex-none text-sm font-bold text-monster-accent">
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
+                        </p>
+                        {log.situation && (
+                          <p className="text-sm text-monster-muted">{log.situation}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-none items-center gap-2">
+                      <span className="text-sm text-monster-muted">
+                        {formatTime(log.consumed_at)}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-ghost px-2 py-1 text-xs"
+                        aria-label="Editar consumo"
+                        onClick={() => startEdit(log)}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost px-2 py-1 text-xs text-red-400 hover:text-red-300"
+                        aria-label="Apagar consumo"
+                        onClick={() => setDeletingId(log.id)}
+                      >
+                        Apagar
+                      </button>
                     </div>
                   </div>
-                  <span className="flex-none text-sm text-monster-muted">
-                    {formatTime(log.consumed_at)}
-                  </span>
-                </div>
-              ))}
+                ),
+              )}
             </div>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={deletingId !== null}
+        title="Apagar consumo?"
+        body="Este registro de consumo será removido do diário. Esta ação não pode ser desfeita."
+        confirmLabel="Apagar"
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setDeletingId(null)}
+      />
     </section>
   )
 }

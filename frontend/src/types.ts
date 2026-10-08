@@ -4,7 +4,8 @@ export interface Review {
   id: number
   monster_id: number
   tried: boolean
-  stars: number | null
+  // Rating in half-stars: an integer 1–10 (or null when unrated).
+  half_stars: number | null
   note: string | null
   updated_at: string
 }
@@ -41,7 +42,8 @@ export type MonsterUpdate = Partial<MonsterCreate>
 
 export interface ReviewUpsert {
   tried: boolean
-  stars?: number | null
+  // Rating in half-stars: an integer 1–10 (or null when unrated).
+  half_stars?: number | null
   note?: string | null
 }
 
@@ -59,6 +61,14 @@ export interface ConsumptionLogCreate {
   consumed_at?: string | null
 }
 
+export interface ConsumptionLogUpdate {
+  // monster_id/consumed_at are never nulled (backing NOT NULL columns); omit to
+  // leave unchanged. Only `situation` may be cleared (sent as null or "").
+  monster_id?: number
+  situation?: string | null
+  consumed_at?: string
+}
+
 export interface StatsSummary {
   total_monsters: number
   total_tried: number
@@ -72,6 +82,12 @@ export interface StatsSummary {
 export interface ConsumptionByMonster {
   monster_id: number
   monster_name: string
+  count: number
+}
+
+export interface ConsumptionByWeek {
+  // ISO date (YYYY-MM-DD) of the Monday that starts the week.
+  week_start_date: string
   count: number
 }
 

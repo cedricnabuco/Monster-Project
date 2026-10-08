@@ -4,17 +4,40 @@ import StarRating from './StarRating'
 
 interface MonsterCardProps {
   monster: Monster
+  // When provided, render a top-right delete button; disabled while deleting.
+  onDelete?: (monster: Monster) => void
+  deleting?: boolean
 }
 
-export default function MonsterCard({ monster }: MonsterCardProps) {
+export default function MonsterCard({
+  monster,
+  onDelete,
+  deleting = false,
+}: MonsterCardProps) {
   const review = monster.review
   const tried = review?.tried ?? false
 
   return (
     <Link
       to={`/monsters/${monster.id}`}
-      className="card flex flex-col gap-3 transition-colors hover:border-monster-accent hover:shadow-neon"
+      className="card relative flex flex-col gap-3 transition-colors hover:border-monster-accent hover:shadow-neon"
     >
+      {onDelete && (
+        <button
+          type="button"
+          aria-label={`Apagar ${monster.name}`}
+          disabled={deleting}
+          onClick={(e) => {
+            // Prevent the surrounding <Link> from navigating.
+            e.preventDefault()
+            e.stopPropagation()
+            onDelete(monster)
+          }}
+          className="absolute right-2 top-2 z-10 rounded-md border border-monster-border bg-monster-surface-2 px-2 py-1 text-xs text-red-400 transition-colors hover:border-red-500 hover:text-red-300 disabled:opacity-50"
+        >
+          {deleting ? '…' : '✕'}
+        </button>
+      )}
       <div className="flex items-start gap-3">
         {monster.photo_url ? (
           <img
@@ -39,7 +62,7 @@ export default function MonsterCard({ monster }: MonsterCardProps) {
           </p>
           <div className="mt-1">
             {tried ? (
-              <StarRating value={review?.stars ?? null} size="sm" />
+              <StarRating value={review?.half_stars ?? null} size="sm" />
             ) : (
               <span className="text-xs text-monster-muted">Não provado</span>
             )}

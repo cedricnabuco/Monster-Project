@@ -1,9 +1,12 @@
 import axios from 'axios'
+import type { AxiosRequestConfig } from 'axios'
 import type {
   CaffeineByPeriod,
   ConsumptionByMonster,
+  ConsumptionByWeek,
   ConsumptionLog,
   ConsumptionLogCreate,
+  ConsumptionLogUpdate,
   ConsumptionOverTimePoint,
   ExportBundle,
   Monster,
@@ -41,6 +44,14 @@ export async function getMonster(id: number): Promise<Monster> {
   return data
 }
 
+export async function deleteMonster(
+  id: number,
+  config?: AxiosRequestConfig,
+): Promise<void> {
+  // Forward `config` so the caller can set e.g. a request timeout.
+  await api.delete(`/monsters/${id}`, config)
+}
+
 export async function updateMonster(
   id: number,
   payload: MonsterUpdate,
@@ -49,7 +60,7 @@ export async function updateMonster(
   return data
 }
 
-// Ranking: tried monsters, stars desc (unrated last).
+// Ranking: tried monsters, half_stars desc (unrated last).
 export async function getRanking(): Promise<Monster[]> {
   const { data } = await api.get<Monster[]>('/monsters/ranking')
   return data
@@ -87,6 +98,18 @@ export async function createLog(
   return data
 }
 
+export async function updateLog(
+  id: number,
+  payload: ConsumptionLogUpdate,
+): Promise<ConsumptionLog> {
+  const { data } = await api.patch<ConsumptionLog>(`/logs/${id}`, payload)
+  return data
+}
+
+export async function deleteLog(id: number): Promise<void> {
+  await api.delete(`/logs/${id}`)
+}
+
 // ── Stats ───────────────────────────────────────────────────────────────────
 export async function getStatsSummary(): Promise<StatsSummary> {
   const { data } = await api.get<StatsSummary>('/stats/summary')
@@ -110,6 +133,11 @@ export async function getCaffeine(): Promise<CaffeineByPeriod[]> {
 
 export async function getStreaks(): Promise<StreakInfo> {
   const { data } = await api.get<StreakInfo>('/stats/streaks')
+  return data
+}
+
+export async function getByWeek(): Promise<ConsumptionByWeek[]> {
+  const { data } = await api.get<ConsumptionByWeek[]>('/stats/by-week')
   return data
 }
 

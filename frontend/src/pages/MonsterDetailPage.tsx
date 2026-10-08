@@ -38,14 +38,14 @@ export default function MonsterDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monsterId])
 
-  async function saveReview(patch: { tried?: boolean; stars?: number | null; note?: string | null }) {
+  async function saveReview(patch: { tried?: boolean; half_stars?: number | null; note?: string | null }) {
     if (!monster) return
     const review = monster.review
     setSavingReview(true)
     try {
       const updated = await upsertReview(monster.id, {
         tried: patch.tried ?? review?.tried ?? true,
-        stars: patch.stars ?? review?.stars ?? null,
+        half_stars: patch.half_stars ?? review?.half_stars ?? null,
         note: patch.note ?? review?.note ?? null,
       })
       setMonster({ ...monster, review: updated })
@@ -241,9 +241,9 @@ export default function MonsterDetailPage() {
         <div>
           <span className="label">Estrelas</span>
           <StarRating
-            value={review?.stars ?? null}
+            value={review?.half_stars ?? null}
             size="lg"
-            onChange={(stars) => void saveReview({ tried: true, stars })}
+            onChange={(half_stars) => void saveReview({ tried: true, half_stars })}
           />
         </div>
 
