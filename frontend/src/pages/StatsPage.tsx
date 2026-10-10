@@ -181,6 +181,7 @@ export default function StatsPage() {
           <SummaryCard label="Provados" value={`${summary.total_tried}/${summary.total_monsters}`} />
           <SummaryCard label="Favorito" value={summary.favorite_monster_name ?? '—'} />
           <SummaryCard label="Cafeína total" value={`${summary.total_caffeine_mg} mg`} />
+          <SummaryCard label="Volume total" value={`${summary.total_volume_ml} mL`} />
           <SummaryCard
             label="Média estrelas"
             value={summary.average_stars != null ? summary.average_stars.toFixed(1) : '—'}

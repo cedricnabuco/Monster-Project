@@ -11,6 +11,7 @@ const EMPTY_FORM: MonsterCreate = {
   color: '#39FF14',
   flavor: '',
   caffeine_mg: 0,
+  volume_ml: 473,
   calories: 0,
   sugar_g: 0,
   country: '',
@@ -155,6 +156,17 @@ export default function CatalogPage() {
                 className="input"
                 value={form.caffeine_mg ?? 0}
                 onChange={(e) => update('caffeine_mg', Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="volume">Volume (mL)</label>
+              <input
+                id="volume"
+                type="number"
+                min={0}
+                className="input"
+                value={form.volume_ml ?? 0}
+                onChange={(e) => update('volume_ml', Number(e.target.value))}
               />
             </div>
             <div>

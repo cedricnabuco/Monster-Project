@@ -50,6 +50,7 @@ export default function DiaryPage() {
 
   const [monsterId, setMonsterId] = useState<number | ''>('')
   const [situation, setSituation] = useState('')
+  const [volumeMl, setVolumeMl] = useState('')
   const [consumedAt, setConsumedAt] = useState(toLocalInputValue(new Date()))
   const [submitting, setSubmitting] = useState(false)
 
@@ -57,6 +58,7 @@ export default function DiaryPage() {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editMonsterId, setEditMonsterId] = useState<number | ''>('')
   const [editSituation, setEditSituation] = useState('')
+  const [editVolumeMl, setEditVolumeMl] = useState('')
   const [editConsumedAt, setEditConsumedAt] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
   const [savingEdit, setSavingEdit] = useState(false)
@@ -65,6 +67,13 @@ export default function DiaryPage() {
   const monsterName = useMemo(() => {
     const map = new Map<number, string>()
     monsters.forEach((m) => map.set(m.id, m.name))
+    return map
+  }, [monsters])
+
+  // Each monster's default can volume, for computing a log's effective volume.
+  const monsterVolume = useMemo(() => {
+    const map = new Map<number, number | null>()
+    monsters.forEach((m) => map.set(m.id, m.volume_ml))
     return map
   }, [monsters])
 
@@ -97,10 +106,12 @@ export default function DiaryPage() {
       const created = await createLog({
         monster_id: Number(monsterId),
         situation: situation.trim() || null,
+        volume_ml: volumeMl.trim() === '' ? null : Number(volumeMl),
         consumed_at: new Date(consumedAt).toISOString(),
       })
       setLogs((prev) => [created, ...prev])
       setSituation('')
+      setVolumeMl('')
       setConsumedAt(toLocalInputValue(new Date()))
     } catch (err) {
       console.error('Falha ao registrar o consumo:', err)
@@ -114,6 +125,7 @@ export default function DiaryPage() {
     setEditingId(log.id)
     setEditMonsterId(log.monster_id)
     setEditSituation(log.situation ?? '')
+    setEditVolumeMl(log.volume_ml?.toString() ?? '')
     setEditConsumedAt(toLocalInputValue(new Date(log.consumed_at)))
     setEditError(null)
   }
@@ -142,6 +154,10 @@ export default function DiaryPage() {
     const trimmedSituation = editSituation.trim() || null
     if (trimmedSituation !== (log.situation ?? null)) {
       payload.situation = trimmedSituation
+    }
+    const newVolumeMl = editVolumeMl.trim() === '' ? null : Number(editVolumeMl)
+    if (newVolumeMl !== (log.volume_ml ?? null)) {
+      payload.volume_ml = newVolumeMl
     }
     const newConsumedAt = new Date(editConsumedAt).toISOString()
     if (newConsumedAt !== new Date(log.consumed_at).toISOString()) {
@@ -219,6 +235,18 @@ export default function DiaryPage() {
           />
         </div>
         <div>
+          <label className="label" htmlFor="volume">Volume (mL)</label>
+          <input
+            id="volume"
+            type="number"
+            min={0}
+            className="input"
+            placeholder="Opcional — usa o volume padrão da lata"
+            value={volumeMl}
+            onChange={(e) => setVolumeMl(e.target.value)}
+          />
+        </div>
+        <div>
           <label className="label" htmlFor="when">Quando</label>
           <input
             id="when"
@@ -290,6 +318,17 @@ export default function DiaryPage() {
                       />
                     </div>
                     <div>
+                      <label className="label">Volume (mL)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        className="input"
+                        placeholder="Opcional — usa o volume padrão da lata"
+                        value={editVolumeMl}
+                        onChange={(e) => setEditVolumeMl(e.target.value)}
+                      />
+                    </div>
+                    <div>
                       <label className="label">Quando</label>
                       <input
                         type="datetime-local"
@@ -324,6 +363,14 @@ export default function DiaryPage() {
                       </div>
                     </div>
                     <div className="flex flex-none items-center gap-2">
+                      {(() => {
+                        // Effective volume: the log override wins, otherwise the
+                        // monster's default can volume.
+                        const effective = log.volume_ml ?? monsterVolume.get(log.monster_id) ?? null
+                        return effective != null ? (
+                          <span className="text-sm text-monster-muted">{effective} mL</span>
+                        ) : null
+                      })()}
                       <span className="text-sm text-monster-muted">
                         {formatTime(log.consumed_at)}
                       </span>

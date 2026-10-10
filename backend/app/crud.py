@@ -210,6 +210,29 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
         or 0
     )
 
+    # Sum the EFFECTIVE per-log volume: the log's own override wins, falling
+    # back to the monster's default, then 0 (mirrors total_caffeine but with
+    # the per-log override coalesce).
+    total_volume = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(
+                        func.coalesce(
+                            models.ConsumptionLog.volume_ml,
+                            models.Monster.volume_ml,
+                            0,
+                        )
+                    ),
+                    0,
+                )
+            )
+            .select_from(models.ConsumptionLog)
+            .join(models.Monster, models.Monster.id == models.ConsumptionLog.monster_id)
+        )
+        or 0
+    )
+
     avg_stars = db.scalar(
         select(func.avg(models.Review.stars)).where(
             models.Review.stars.isnot(None)
@@ -232,6 +255,7 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
         total_tried=total_tried,
         total_consumptions=total_consumptions,
         total_caffeine_mg=int(total_caffeine),
+        total_volume_ml=int(total_volume),
         average_stars=round(float(avg_stars), 2) if avg_stars is not None else None,
         favorite_monster_id=fav_row.id if fav_row else None,
         favorite_monster_name=fav_row.name if fav_row else None,

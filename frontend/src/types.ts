@@ -17,6 +17,7 @@ export interface Monster {
   color: string | null
   flavor: string | null
   caffeine_mg: number | null
+  volume_ml: number | null
   calories: number | null
   sugar_g: number | null
   country: string | null
@@ -32,6 +33,7 @@ export interface MonsterCreate {
   color?: string | null
   flavor?: string | null
   caffeine_mg?: number | null
+  volume_ml?: number | null
   calories?: number | null
   sugar_g?: number | null
   country?: string | null
@@ -52,20 +54,25 @@ export interface ConsumptionLog {
   monster_id: number
   consumed_at: string
   situation: string | null
+  // Override volume (mL) for this log; null falls back to the monster default.
+  volume_ml: number | null
   created_at: string
 }
 
 export interface ConsumptionLogCreate {
   monster_id: number
   situation?: string | null
+  volume_ml?: number | null
   consumed_at?: string | null
 }
 
 export interface ConsumptionLogUpdate {
   // monster_id/consumed_at are never nulled (backing NOT NULL columns); omit to
-  // leave unchanged. Only `situation` may be cleared (sent as null or "").
+  // leave unchanged. `situation` and `volume_ml` are nullable and may be
+  // cleared (sent as null).
   monster_id?: number
   situation?: string | null
+  volume_ml?: number | null
   consumed_at?: string
 }
 
@@ -74,6 +81,7 @@ export interface StatsSummary {
   total_tried: number
   total_consumptions: number
   total_caffeine_mg: number
+  total_volume_ml: number
   average_stars: number | null
   favorite_monster_id: number | null
   favorite_monster_name: string | null

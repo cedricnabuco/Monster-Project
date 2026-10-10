@@ -24,6 +24,7 @@ class Monster(Base):
     color: Mapped[str | None] = mapped_column(String(40), nullable=True)
     flavor: Mapped[str | None] = mapped_column(String(120), nullable=True)
     caffeine_mg: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    volume_ml: Mapped[int | None] = mapped_column(Integer, nullable=True)
     calories: Mapped[int | None] = mapped_column(Integer, nullable=True)
     sugar_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     country: Mapped[str | None] = mapped_column(String(80), nullable=True)
@@ -82,6 +83,7 @@ class ConsumptionLog(Base):
         DateTime(timezone=True), default=_utcnow, nullable=False, index=True
     )
     situation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    volume_ml: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

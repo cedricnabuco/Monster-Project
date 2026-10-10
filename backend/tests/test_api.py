@@ -115,10 +115,11 @@ def test_ranking_order(client):
 
 
 def test_stats_summary(client):
-    monster = make_monster(client, caffeine_mg=160)
+    monster = make_monster(client, caffeine_mg=160, volume_ml=473)
     mid = monster["id"]
     client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 4})
-    client.post("/logs", json={"monster_id": mid, "situation": "x"})
+    # One log overrides the volume, the other falls back to the monster default.
+    client.post("/logs", json={"monster_id": mid, "situation": "x", "volume_ml": 500})
     client.post("/logs", json={"monster_id": mid, "situation": "y"})
 
     resp = client.get("/stats/summary")
@@ -128,9 +129,21 @@ def test_stats_summary(client):
     assert data["total_tried"] == 1
     assert data["total_consumptions"] == 2
     assert data["total_caffeine_mg"] == 320
+    # Effective volume: 500 (override) + 473 (monster default) = 973.
+    assert data["total_volume_ml"] == 973
     # average_stars uses the integer stars directly (no /2 rescale).
     assert data["average_stars"] == 4.0
     assert data["favorite_monster_id"] == mid
+
+
+def test_stats_total_volume_fallback_to_zero(client):
+    """A monster with no volume_ml and a log with no override contributes 0."""
+    monster = make_monster(client)  # make_monster sends no volume_ml -> null
+    mid = monster["id"]
+    client.post("/logs", json={"monster_id": mid, "situation": "x"})
+
+    data = client.get("/stats/summary").json()
+    assert data["total_volume_ml"] == 0
 
 
 def test_streaks_two_consecutive_days(client):
@@ -331,6 +344,45 @@ def test_patch_log_clears_situation(client):
     resp = client.patch(f"/logs/{log['id']}", json={"situation": None})
     assert resp.status_code == 200
     assert resp.json()["situation"] is None
+
+
+def test_create_log_volume_override_round_trips(client):
+    """A log created with volume_ml persists the override; omitting it -> null."""
+    monster = make_monster(client, volume_ml=473)
+    mid = monster["id"]
+
+    # With an explicit override.
+    with_override = _create_log(client, mid, volume_ml=500)
+    assert with_override["volume_ml"] == 500
+    fetched = next(l for l in client.get("/logs").json() if l["id"] == with_override["id"])
+    assert fetched["volume_ml"] == 500
+
+    # Without an override -> null (falls back to the monster default elsewhere).
+    without = _create_log(client, mid)
+    assert without["volume_ml"] is None
+    fetched = next(l for l in client.get("/logs").json() if l["id"] == without["id"])
+    assert fetched["volume_ml"] is None
+
+
+def test_patch_log_clears_volume_ml(client):
+    """PATCH with explicit null clears the (nullable) volume_ml back to null."""
+    monster = make_monster(client, volume_ml=473)
+    log = _create_log(client, monster["id"], volume_ml=500)
+    assert log["volume_ml"] == 500
+
+    resp = client.patch(f"/logs/{log['id']}", json={"volume_ml": None})
+    assert resp.status_code == 200
+    assert resp.json()["volume_ml"] is None
+
+
+def test_patch_log_negative_volume_rejected(client):
+    """volume_ml below 0 -> 422, log unchanged."""
+    monster = make_monster(client, volume_ml=473)
+    log = _create_log(client, monster["id"], volume_ml=500)
+
+    resp = client.patch(f"/logs/{log['id']}", json={"volume_ml": -1})
+    assert resp.status_code == 422
+    assert client.get("/logs").json()[0]["volume_ml"] == 500
 
 
 def test_patch_log_unknown_monster_leaves_unchanged(client):

@@ -81,6 +81,7 @@ export default function MonsterDetailPage() {
       color: monster.color,
       flavor: monster.flavor,
       caffeine_mg: monster.caffeine_mg,
+      volume_ml: monster.volume_ml,
       calories: monster.calories,
       sugar_g: monster.sugar_g,
       country: monster.country,
@@ -125,6 +126,10 @@ export default function MonsterDetailPage() {
             <div>
               <dt className="text-monster-muted">Cafeína</dt>
               <dd className="font-semibold text-monster-accent">{monster.caffeine_mg} mg</dd>
+            </div>
+            <div>
+              <dt className="text-monster-muted">Volume</dt>
+              <dd className="font-semibold">{monster.volume_ml} mL</dd>
             </div>
             <div>
               <dt className="text-monster-muted">Calorias</dt>
@@ -175,6 +180,15 @@ export default function MonsterDetailPage() {
               className="input"
               value={editForm.caffeine_mg ?? 0}
               onChange={(e) => setEditForm((f) => ({ ...f, caffeine_mg: Number(e.target.value) }))}
+            />
+          </div>
+          <div>
+            <label className="label">Volume (mL)</label>
+            <input
+              type="number"
+              className="input"
+              value={editForm.volume_ml ?? 0}
+              onChange={(e) => setEditForm((f) => ({ ...f, volume_ml: Number(e.target.value) }))}
             />
           </div>
           <div>

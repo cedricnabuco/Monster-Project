@@ -56,17 +56,31 @@ Lote de **CRUD direto, avaliação em estrelas e gráfico semanal** (passos 2 e 
   (`LOCAL_DAY_OFFSET_MINUTES`) de forma portável entre SQLite e Postgres; exibido como
   gráfico de barras no painel de estatísticas (com estados de carregando/vazio/erro).
 
+Lote de **trilha de volume/mL** (passo 1 da ordem de ataque):
+
+- **mL por lata no diário** — novo `volume_ml` (inteiro, opcional) no `Monster` (volume
+  padrão da lata) e no `ConsumptionLog` (override por registro; cai no do monster quando
+  nulo), seguindo o padrão de `caffeine_mg`. Migração Alembic `0004_volume_ml` adiciona as
+  duas colunas (ambas nullable) e faz backfill de 473 ml nas latas existentes; o seed
+  passa a gravar `volume_ml: 473`. `DiaryPage.tsx` ganhou um campo opcional de Volume (mL)
+  no registro e na edição e exibe o volume efetivo (`log.volume_ml ?? monster.volume_ml`)
+  em cada entrada; o volume também aparece/edita no catálogo e no detalhe da lata.
+- **mL total nas stats** — novo `total_volume_ml` em `StatsSummary`, somado em
+  `crud.stats_summary` como `COALESCE(ConsumptionLog.volume_ml, Monster.volume_ml, 0)`
+  (volume efetivo por consumo, espelhando `total_caffeine_mg`); card "Volume total" no
+  `StatsPage` ao lado do de cafeína.
+
 ---
 
 ## 🧭 Backlog de funcionalidades
 
 ### Diário — registro e edição
 
-- **mL por lata no diário** — registrar o volume (mL) de cada lata consumida no log.
-  - _Não existe campo de volume hoje._ Requer nova coluna + migração Alembic.
-  - ✅ **Decidido:** `volume_ml` no `Monster` (volume padrão da lata) + `volume_ml`
-    opcional no `ConsumptionLog` (override por registro, cai no do monster se nulo).
-    Separa "volume do produto" de "volume consumido", seguindo o padrão de `caffeine_mg`.
+- ✅ ~~**mL por lata no diário**~~ — _implementado._ `volume_ml` no `Monster` (volume
+  padrão da lata) + `volume_ml` opcional no `ConsumptionLog` (override por registro, cai
+  no do monster se nulo), seguindo o padrão de `caffeine_mg`; migração `0004_volume_ml`
+  (backfill 473 ml) + campo de Volume (mL) no `DiaryPage` (registro/edição + volume
+  efetivo por entrada).
 - ✅ ~~**Editar um log do diário**~~ — _implementado._ `PATCH /logs/{id}` e
   `DELETE /logs/{id}` em `routers/logs.py` + modo de edição/exclusão (com confirmação)
   em `DiaryPage.tsx`; testes de regressão em `test_api.py`.
@@ -74,9 +88,10 @@ Lote de **CRUD direto, avaliação em estrelas e gráfico semanal** (passos 2 e 
 
 ### Estatísticas e gráficos
 
-- **mL total nas stats** — somar e exibir a quantidade total de mL consumida.
-  - Depende do campo de volume (acima). Somar em `crud.stats_summary` (mesmo padrão de
-    `caffeine_mg`) + card novo em `StatsPage`.
+- ✅ ~~**mL total nas stats**~~ — _implementado._ `total_volume_ml` em `StatsSummary`,
+  somado em `crud.stats_summary` como `COALESCE(ConsumptionLog.volume_ml,
+  Monster.volume_ml, 0)` (volume efetivo por consumo, mesmo padrão de `caffeine_mg`) +
+  card "Volume total" no `StatsPage`.
 - ✅ ~~**Gráfico de barras — Monsters por semana**~~ — _implementado._ Novo endpoint
   `GET /stats/by-week` que agrega por semana ISO; a portabilidade SQLite/Postgres foi
   resolvida deixando `_local_day_column()` ciente do dialeto e normalizando o retorno em
@@ -160,10 +175,11 @@ Lote de **CRUD direto, avaliação em estrelas e gráfico semanal** (passos 2 e 
 > ✅ Também feito: **editar/apagar log**, **`DELETE /monsters`**, **avaliação em 7
 > estrelas inteiras** (substituiu a meia estrela) e **gráfico semanal** (passos 2 e 3
 > abaixo).
+> ✅ E a **trilha de volume/mL** (passo 1 abaixo).
 
 Próximos passos:
 
-1. **Trilha de volume/mL** (campo + migração + total nas stats) — desbloqueia dois itens.
+1. ✅ ~~**Trilha de volume/mL** (campo + migração + total nas stats)~~ — _implementado._
 2. ✅ ~~**Editar/apagar log** e **`DELETE /monsters`**~~ — _implementado._
 3. ✅ ~~**Avaliação em 7 estrelas inteiras** (substituiu a meia estrela) e **gráfico
    semanal**~~ — _implementado._

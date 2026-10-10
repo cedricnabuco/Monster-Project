@@ -13,6 +13,7 @@ class MonsterBase(BaseModel):
     color: str | None = Field(default=None, max_length=40)
     flavor: str | None = Field(default=None, max_length=120)
     caffeine_mg: int | None = Field(default=None, ge=0)
+    volume_ml: int | None = Field(default=None, ge=0)
     calories: int | None = Field(default=None, ge=0)
     sugar_g: int | None = Field(default=None, ge=0)
     country: str | None = Field(default=None, max_length=80)
@@ -29,6 +30,7 @@ class MonsterUpdate(BaseModel):
     color: str | None = Field(default=None, max_length=40)
     flavor: str | None = Field(default=None, max_length=120)
     caffeine_mg: int | None = Field(default=None, ge=0)
+    volume_ml: int | None = Field(default=None, ge=0)
     calories: int | None = Field(default=None, ge=0)
     sugar_g: int | None = Field(default=None, ge=0)
     country: str | None = Field(default=None, max_length=80)
@@ -65,12 +67,14 @@ class ReviewUpsert(BaseModel):
 class ConsumptionLogCreate(BaseModel):
     monster_id: int
     situation: str | None = None
+    volume_ml: int | None = Field(default=None, ge=0)
     consumed_at: datetime | None = None
 
 
 class ConsumptionLogUpdate(BaseModel):
     monster_id: int | None = None
     situation: str | None = Field(default=None, max_length=500)
+    volume_ml: int | None = Field(default=None, ge=0)
     consumed_at: datetime | None = None
 
 
@@ -81,6 +85,7 @@ class ConsumptionLogOut(BaseModel):
     monster_id: int
     consumed_at: datetime
     situation: str | None
+    volume_ml: int | None
     created_at: datetime
 
 
@@ -90,6 +95,7 @@ class StatsSummary(BaseModel):
     total_tried: int
     total_consumptions: int
     total_caffeine_mg: int
+    total_volume_ml: int
     average_stars: float | None
     favorite_monster_id: int | None
     favorite_monster_name: str | None
