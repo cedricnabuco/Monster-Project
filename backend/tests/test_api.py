@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from tests.conftest import make_monster
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from tests.conftest import fresh_client, make_monster
 
 
 def test_health(client):
@@ -46,26 +49,26 @@ def test_review_upsert_and_stars_validation(client):
     monster = make_monster(client)
     mid = monster["id"]
 
-    # reject out-of-range half_stars
-    assert client.put(f"/monsters/{mid}/review", json={"half_stars": 11}).status_code == 422
-    assert client.put(f"/monsters/{mid}/review", json={"half_stars": 0}).status_code == 422
+    # reject out-of-range stars (valid range is 1..7)
+    assert client.put(f"/monsters/{mid}/review", json={"stars": 8}).status_code == 422
+    assert client.put(f"/monsters/{mid}/review", json={"stars": 0}).status_code == 422
 
     # create
     resp = client.put(
-        f"/monsters/{mid}/review", json={"tried": True, "half_stars": 10, "note": "great"}
+        f"/monsters/{mid}/review", json={"tried": True, "stars": 7, "note": "great"}
     )
     assert resp.status_code == 200
-    assert resp.json()["half_stars"] == 10
+    assert resp.json()["stars"] == 7
 
     # update (upsert, still 1:1)
-    resp = client.put(f"/monsters/{mid}/review", json={"tried": True, "half_stars": 2})
+    resp = client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 2})
     assert resp.status_code == 200
-    assert resp.json()["half_stars"] == 2
+    assert resp.json()["stars"] == 2
 
     # fetched review
     resp = client.get(f"/monsters/{mid}/review")
     assert resp.status_code == 200
-    assert resp.json()["half_stars"] == 2
+    assert resp.json()["stars"] == 2
 
 
 def test_consumption_logs_ordering(client):
@@ -101,8 +104,8 @@ def test_ranking_order(client):
     b = make_monster(client, name="B")
     c = make_monster(client, name="C-untried")
 
-    client.put(f"/monsters/{a['id']}/review", json={"tried": True, "half_stars": 6})
-    client.put(f"/monsters/{b['id']}/review", json={"tried": True, "half_stars": 10})
+    client.put(f"/monsters/{a['id']}/review", json={"tried": True, "stars": 4})
+    client.put(f"/monsters/{b['id']}/review", json={"tried": True, "stars": 7})
     # c has no review -> excluded from ranking
 
     resp = client.get("/monsters/ranking")
@@ -114,7 +117,7 @@ def test_ranking_order(client):
 def test_stats_summary(client):
     monster = make_monster(client, caffeine_mg=160)
     mid = monster["id"]
-    client.put(f"/monsters/{mid}/review", json={"tried": True, "half_stars": 8})
+    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 4})
     client.post("/logs", json={"monster_id": mid, "situation": "x"})
     client.post("/logs", json={"monster_id": mid, "situation": "y"})
 
@@ -125,6 +128,7 @@ def test_stats_summary(client):
     assert data["total_tried"] == 1
     assert data["total_consumptions"] == 2
     assert data["total_caffeine_mg"] == 320
+    # average_stars uses the integer stars directly (no /2 rescale).
     assert data["average_stars"] == 4.0
     assert data["favorite_monster_id"] == mid
 
@@ -167,7 +171,7 @@ def test_stats_by_monster_and_over_time_and_caffeine(client):
 def test_export_json(client):
     monster = make_monster(client)
     mid = monster["id"]
-    client.put(f"/monsters/{mid}/review", json={"tried": True, "half_stars": 9})
+    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 6})
     client.post("/logs", json={"monster_id": mid, "situation": "test"})
 
     resp = client.get("/export/json")
@@ -266,7 +270,7 @@ def test_local_day_grouping_for_late_night_brt(client):
 def test_export_csv(client):
     monster = make_monster(client, name="CSV Monster")
     mid = monster["id"]
-    client.put(f"/monsters/{mid}/review", json={"tried": True, "half_stars": 9, "note": "ok"})
+    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 6, "note": "ok"})
     client.post("/logs", json={"monster_id": mid, "situation": "test"})
 
     resp = client.get("/export/csv")
@@ -279,7 +283,7 @@ def test_export_csv(client):
     # data present
     assert "CSV Monster" in body
     assert "test" in body
-    assert "half_stars" in body
+    assert "stars" in body
 
 
 # ──────────────────────── Req 10 regression tests ────────────────────────
@@ -377,7 +381,7 @@ def test_delete_monster_cascade(client):
     """10.4 — Deleting a monster cascades its review and logs."""
     monster = make_monster(client)
     mid = monster["id"]
-    client.put(f"/monsters/{mid}/review", json={"tried": True, "half_stars": 6})
+    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 4})
     _create_log(client, mid)
 
     assert client.delete(f"/monsters/{mid}").status_code == 204
@@ -390,15 +394,15 @@ def test_delete_monster_cascade(client):
     assert client.get(f"/monsters/{mid}/review").status_code == 404
 
 
-def test_review_half_stars_boundaries(client):
-    """10.5 — 1 and 10 accepted; 0 and 11 rejected (422)."""
+def test_review_stars_boundaries(client):
+    """10.5 — 1 and 7 accepted; 0 and 8 rejected (422)."""
     monster = make_monster(client)
     mid = monster["id"]
 
-    assert client.put(f"/monsters/{mid}/review", json={"half_stars": 1}).status_code == 200
-    assert client.put(f"/monsters/{mid}/review", json={"half_stars": 10}).status_code == 200
-    assert client.put(f"/monsters/{mid}/review", json={"half_stars": 0}).status_code == 422
-    assert client.put(f"/monsters/{mid}/review", json={"half_stars": 11}).status_code == 422
+    assert client.put(f"/monsters/{mid}/review", json={"stars": 1}).status_code == 200
+    assert client.put(f"/monsters/{mid}/review", json={"stars": 7}).status_code == 200
+    assert client.put(f"/monsters/{mid}/review", json={"stars": 0}).status_code == 422
+    assert client.put(f"/monsters/{mid}/review", json={"stars": 8}).status_code == 422
 
 
 def test_stats_by_week(client):
@@ -423,3 +427,164 @@ def test_stats_by_week(client):
 def test_stats_by_week_empty(client):
     """GET /stats/by-week returns [] when there are no logs."""
     assert client.get("/stats/by-week").json() == []
+
+
+# ─────────────── seven-star-rating property & edge tests ───────────────
+# These tests build their own isolated client per example via
+# ``fresh_client()`` instead of the function-scoped ``client`` fixture, so a
+# single @given run cannot leak database state across generated examples.
+_PBT_SETTINGS = settings(
+    max_examples=50,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+
+
+@_PBT_SETTINGS
+@given(stars=st.integers(min_value=1, max_value=7))
+def test_prop_review_persistence_round_trip(stars):
+    """Property: every valid rating (1..7) persists and reads back unchanged.
+
+    **Feature: seven-star-rating-replace-half-star, Property 1: Round-trip de
+    persistência de avaliação**
+
+    For all s in 1..7, PUT /monsters/{id}/review with {tried: true, stars: s}
+    returns 200 with stars == s, and a subsequent GET returns the same value.
+
+    **Validates: Requirements 1.1, 1.2**
+    """
+    with fresh_client() as client:
+        mid = make_monster(client)["id"]
+
+        put = client.put(
+            f"/monsters/{mid}/review", json={"tried": True, "stars": stars}
+        )
+        assert put.status_code == 200, put.text
+        assert put.json()["stars"] == stars
+
+        got = client.get(f"/monsters/{mid}/review")
+        assert got.status_code == 200
+        assert got.json()["stars"] == stars
+
+
+@_PBT_SETTINGS
+@given(stars=st.integers().filter(lambda n: n < 1 or n > 7))
+def test_prop_review_rejects_out_of_range(stars):
+    """Property: integer ratings outside 1..7 are rejected and not persisted.
+
+    **Feature: seven-star-rating-replace-half-star, Property 2: Rejeição de
+    valores fora do intervalo**
+
+    For any integer stars < 1 or > 7, the PUT returns 422 and nothing is
+    stored (the review stays absent -> GET returns 404).
+
+    **Validates: Requirements 1.3**
+    """
+    with fresh_client() as client:
+        mid = make_monster(client)["id"]
+
+        resp = client.put(f"/monsters/{mid}/review", json={"stars": stars})
+        assert resp.status_code == 422
+
+        # Nothing persisted: no review exists for this monster.
+        assert client.get(f"/monsters/{mid}/review").status_code == 404
+
+
+@_PBT_SETTINGS
+@given(star_values=st.lists(st.integers(min_value=1, max_value=7), min_size=1, max_size=8))
+def test_prop_stats_average_is_direct_mean(star_values):
+    """Property: average_stars is the plain arithmetic mean of stars (no /2).
+
+    **Feature: seven-star-rating-replace-half-star, Property 4: Média direta de
+    estrelas**
+
+    For a non-empty set of reviews, /stats/summary returns
+    average_stars == round(mean(stars), 2), using the integer values directly
+    without any /2 factor.
+
+    **Validates: Requirements 3.1, 3.2**
+    """
+    with fresh_client() as client:
+        for i, stars in enumerate(star_values):
+            mid = make_monster(client, name=f"M{i}")["id"]
+            put = client.put(
+                f"/monsters/{mid}/review", json={"tried": True, "stars": stars}
+            )
+            assert put.status_code == 200, put.text
+
+        expected = round(sum(star_values) / len(star_values), 2)
+        data = client.get("/stats/summary").json()
+        assert data["average_stars"] == expected
+
+
+@_PBT_SETTINGS
+@given(
+    rated=st.lists(st.integers(min_value=1, max_value=7), min_size=1, max_size=6),
+    unrated_count=st.integers(min_value=0, max_value=3),
+)
+def test_prop_ranking_order_non_increasing_unrated_last(rated, unrated_count):
+    """Property: ranking is non-increasing by stars with unrated monsters last.
+
+    **Feature: seven-star-rating-replace-half-star, Property 5: Ordenação do
+    ranking por estrelas**
+
+    For monsters with varied stars (plus some tried-but-unrated ones), the
+    ranking lists rated monsters in non-increasing stars order, followed by the
+    unrated monsters at the end.
+
+    **Validates: Requirements 4.1**
+    """
+    with fresh_client() as client:
+        for i, stars in enumerate(rated):
+            mid = make_monster(client, name=f"Rated{i:02d}")["id"]
+            client.put(
+                f"/monsters/{mid}/review", json={"tried": True, "stars": stars}
+            )
+        for j in range(unrated_count):
+            mid = make_monster(client, name=f"Unrated{j:02d}")["id"]
+            # Tried but no stars -> appears in ranking but unrated.
+            client.put(f"/monsters/{mid}/review", json={"tried": True})
+
+        ranking = client.get("/monsters/ranking").json()
+        stars_seq = [m["review"]["stars"] for m in ranking]
+
+        # The rated monsters (non-null) form a non-increasing prefix.
+        non_null = [s for s in stars_seq if s is not None]
+        assert non_null == sorted(non_null, reverse=True)
+        assert sorted(non_null, reverse=True) == sorted(rated, reverse=True)
+
+        # Every unrated (None) entry comes after every rated one.
+        first_none = next((k for k, s in enumerate(stars_seq) if s is None), len(stars_seq))
+        assert all(s is None for s in stars_seq[first_none:])
+        assert all(s is not None for s in stars_seq[:first_none])
+
+
+def test_review_rejects_non_integer_stars(client):
+    """8.5 — a non-integer rating (e.g. 2.5) is rejected with 422.
+
+    **Validates: Requirements 1.4, 8.2**
+    """
+    monster = make_monster(client)
+    mid = monster["id"]
+
+    resp = client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 2.5})
+    assert resp.status_code == 422
+    # Nothing persisted.
+    assert client.get(f"/monsters/{mid}/review").status_code == 404
+
+
+def test_review_extreme_stars_accepted(client):
+    """8.5 — the extremes stars=1 and stars=7 are both accepted (200).
+
+    **Validates: Requirements 1.1, 1.2, 8.1**
+    """
+    low = make_monster(client, name="Low")["id"]
+    high = make_monster(client, name="High")["id"]
+
+    r1 = client.put(f"/monsters/{low}/review", json={"tried": True, "stars": 1})
+    assert r1.status_code == 200
+    assert r1.json()["stars"] == 1
+
+    r7 = client.put(f"/monsters/{high}/review", json={"tried": True, "stars": 7})
+    assert r7.status_code == 200
+    assert r7.json()["stars"] == 7

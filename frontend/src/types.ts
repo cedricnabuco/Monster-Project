@@ -4,8 +4,8 @@ export interface Review {
   id: number
   monster_id: number
   tried: boolean
-  // Rating in half-stars: an integer 1–10 (or null when unrated).
-  half_stars: number | null
+  // Rating as whole stars: an integer 1–7 (or null when unrated).
+  stars: number | null
   note: string | null
   updated_at: string
 }
@@ -42,8 +42,8 @@ export type MonsterUpdate = Partial<MonsterCreate>
 
 export interface ReviewUpsert {
   tried: boolean
-  // Rating in half-stars: an integer 1–10 (or null when unrated).
-  half_stars?: number | null
+  // Rating as whole stars: an integer 1–7 (or null when unrated).
+  stars?: number | null
   note?: string | null
 }
 

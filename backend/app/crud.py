@@ -116,10 +116,10 @@ def ranking(db: Session) -> list[models.Monster]:
         select(models.Monster)
         .join(models.Review)
         .options(selectinload(models.Monster.review))
-        .where((models.Review.tried.is_(True)) | (models.Review.half_stars.isnot(None)))
+        .where((models.Review.tried.is_(True)) | (models.Review.stars.isnot(None)))
         .order_by(
-            models.Review.half_stars.is_(None),
-            models.Review.half_stars.desc(),
+            models.Review.stars.is_(None),
+            models.Review.stars.desc(),
             models.Monster.name,
         )
     )
@@ -210,9 +210,9 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
         or 0
     )
 
-    avg_half = db.scalar(
-        select(func.avg(models.Review.half_stars)).where(
-            models.Review.half_stars.isnot(None)
+    avg_stars = db.scalar(
+        select(func.avg(models.Review.stars)).where(
+            models.Review.stars.isnot(None)
         )
     )
 
@@ -232,7 +232,7 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
         total_tried=total_tried,
         total_consumptions=total_consumptions,
         total_caffeine_mg=int(total_caffeine),
-        average_stars=round(float(avg_half) / 2, 2) if avg_half is not None else None,
+        average_stars=round(float(avg_stars), 2) if avg_stars is not None else None,
         favorite_monster_id=fav_row.id if fav_row else None,
         favorite_monster_name=fav_row.name if fav_row else None,
     )

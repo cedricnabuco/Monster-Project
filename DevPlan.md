@@ -33,6 +33,29 @@ Lote de **correções + quick wins de UI**:
 - **Logar erros no console** — as páginas do frontend passaram a logar o erro com
   `console.error` além da mensagem amigável.
 
+Lote de **CRUD direto, avaliação em estrelas e gráfico semanal** (passos 2 e 3 da ordem de ataque):
+
+- **Editar/apagar log do diário** — novos `PATCH /logs/{id}` e `DELETE /logs/{id}` em
+  `routers/logs.py` + controles de editar/apagar (com diálogo de confirmação) em
+  `DiaryPage.tsx`. O `PATCH` é parcial (só os campos enviados mudam) e re-agrupa o
+  registro no dia local correto após editar a data/hora.
+- **Apagar Monster do catálogo** — novo `DELETE /monsters/{id}` (usa o cascade já
+  definido no modelo: remove a review e todos os logs do Monster) + botão de apagar no
+  catálogo com diálogo de confirmação, desabilitado durante a requisição. Foi preciso
+  ligar `PRAGMA foreign_keys=ON` no SQLite para o cascade de fato disparar em dev/teste.
+- **Avaliação em 7 estrelas inteiras** — a antiga nota em meia estrela (`half_stars`,
+  1–10) foi **removida** e substituída por `Review.stars` (inteiro 1–7) via migração
+  Alembic `0003_seven_stars` (reescala proporcional 1–10 → 1–7 na subida, inverso na
+  descida, nulos preservados). `schemas.ReviewUpsert` valida `ge=1, le=7`; `ranking` e
+  `average_stars` (média direta, sem dividir por 2) ajustados; `StarRating.tsx`
+  redesenhado para 7 estrelas inteiras com clique único (sem meia estrela/overlay) em
+  todas as telas (cards, detalhe, ranking). Também removeu o bug de renderização de meia
+  estrela e reduziu as estrelas da tela de detalhe de volta ao tamanho padrão.
+- **Gráfico de barras — Monsters por semana** — novo `GET /stats/by-week` que agrega o
+  consumo por semana ISO (segunda-feira como início), agrupando pelo **dia local**
+  (`LOCAL_DAY_OFFSET_MINUTES`) de forma portável entre SQLite e Postgres; exibido como
+  gráfico de barras no painel de estatísticas (com estados de carregando/vazio/erro).
+
 ---
 
 ## 🧭 Backlog de funcionalidades
@@ -44,10 +67,9 @@ Lote de **correções + quick wins de UI**:
   - ✅ **Decidido:** `volume_ml` no `Monster` (volume padrão da lata) + `volume_ml`
     opcional no `ConsumptionLog` (override por registro, cai no do monster se nulo).
     Separa "volume do produto" de "volume consumido", seguindo o padrão de `caffeine_mg`.
-- **Editar um log do diário** — permitir alterar data, sabor e demais campos de um
-  registro já existente.
-  - O modelo já suporta; falta a API. Adicionar `PATCH /logs/{id}` e `DELETE /logs/{id}`
-    em `routers/logs.py` + modo de edição em `DiaryPage.tsx`. Incluir teste em `test_api.py`.
+- ✅ ~~**Editar um log do diário**~~ — _implementado._ `PATCH /logs/{id}` e
+  `DELETE /logs/{id}` em `routers/logs.py` + modo de edição/exclusão (com confirmação)
+  em `DiaryPage.tsx`; testes de regressão em `test_api.py`.
 - ✅ ~~**Numeração de Monsters no diário**~~ — _implementado._
 
 ### Estatísticas e gráficos
@@ -55,11 +77,10 @@ Lote de **correções + quick wins de UI**:
 - **mL total nas stats** — somar e exibir a quantidade total de mL consumida.
   - Depende do campo de volume (acima). Somar em `crud.stats_summary` (mesmo padrão de
     `caffeine_mg`) + card novo em `StatsPage`.
-- **Gráfico de barras — Monsters por semana** — barras com a quantidade de Monsters
-  tomados por semana.
-  - Novo endpoint `GET /stats/by-week` (hoje `over-time` é por dia). Atenção à agregação
-    por semana: `strftime('%Y-%W')` no SQLite vs. `date_trunc('week')` no Postgres —
-    abstrair como já se faz em `_as_date`.
+- ✅ ~~**Gráfico de barras — Monsters por semana**~~ — _implementado._ Novo endpoint
+  `GET /stats/by-week` que agrega por semana ISO; a portabilidade SQLite/Postgres foi
+  resolvida deixando `_local_day_column()` ciente do dialeto e normalizando o retorno em
+  `_as_date` (o bucketing por semana acontece em Python). Gráfico de barras no `StatsPage`.
 - ✅ ~~**Melhoria do gráfico de consumo por Monster**~~ — _implementado (barras
   horizontais mostrando todos os sabores)._
 - ✅ ~~**Rework do streak**~~ — _implementado (atual no header, recorde nas stats; nova
@@ -67,11 +88,12 @@ Lote de **correções + quick wins de UI**:
 
 ### Avaliações
 
-- **Meia estrela** — permitir notas em incrementos de 0,5 para avaliações mais precisas.
-  - `Review.stars` é `Integer` hoje. ✅ **Decidido:** guardar `half_stars` inteiro (1–10)
-    — evita imprecisão de float e mantém o ranking exato. Requer migração + ajuste em
-    `schemas.ReviewUpsert` (`ge=1, le=10`) e refactor de `StarRating.tsx` para renderizar
-    meia estrela e emitir incrementos de 0,5.
+- ✅ ~~**Avaliação em 7 estrelas inteiras**~~ — _implementado._ Substituiu a antiga meia
+  estrela: `Review.half_stars` (1–10) virou `stars` inteiro (1–7) via migração Alembic
+  `0003_seven_stars` (reescala proporcional 1–10 → 1–7); `schemas.ReviewUpsert` valida
+  `ge=1, le=7`, `average_stars` passou a ser a média direta e `StarRating.tsx` renderiza
+  7 estrelas inteiras com clique único. Simplifica a escala, corrige o bug de
+  renderização de meia estrela e mantém o ranking exato.
 
 ---
 
@@ -106,9 +128,10 @@ Lote de **correções + quick wins de UI**:
   amarelo), e ordenar a lista pelos mais recentemente consumidos primeiro.
   - A ordenação por "mais recente" é um quick win (usa os logs já carregados). As bolinhas
     de cor dependem de normalizar `color` (ver Correções).
-- **CRUD completo de Monster na UI** — endpoint `DELETE /monsters/{id}` e botões
-  de adicionar/remover lata direto pela tela (com confirmação ao apagar).
-  - O cascade já está no modelo; falta só a rota + confirmação na UI.
+- **CRUD completo de Monster na UI** — adicionar/editar lata direto pela tela.
+  - ✅ _Apagar implementado:_ `DELETE /monsters/{id}` (cascade de review + logs; `PRAGMA
+    foreign_keys=ON` no SQLite) + botão de apagar no catálogo com confirmação. Falta ainda
+    um fluxo de **editar** uma lata existente pela UI.
 - **Filtros e busca** no catálogo (cor, linha, cafeína, nota).
   - Pode ser no cliente (dados já vêm todos em `/monsters`) ou no servidor (query params).
 
@@ -134,12 +157,16 @@ Lote de **correções + quick wins de UI**:
 
 > ✅ Já feito: quick wins de UI (numeração no diário, eixo do gráfico por monster, streak
 > atual no topo), inconsistência de fuso + rework do streak, export CSV e log de erros.
+> ✅ Também feito: **editar/apagar log**, **`DELETE /monsters`**, **avaliação em 7
+> estrelas inteiras** (substituiu a meia estrela) e **gráfico semanal** (passos 2 e 3
+> abaixo).
 
 Próximos passos:
 
 1. **Trilha de volume/mL** (campo + migração + total nas stats) — desbloqueia dois itens.
-2. **Editar/apagar log** e **`DELETE /monsters`** — CRUD direto sobre modelo que já suporta.
-3. **Meia estrela** e **gráfico semanal** — exigem decisão de tipo/agregação.
+2. ✅ ~~**Editar/apagar log** e **`DELETE /monsters`**~~ — _implementado._
+3. ✅ ~~**Avaliação em 7 estrelas inteiras** (substituiu a meia estrela) e **gráfico
+   semanal**~~ — _implementado._
 4. **`color` ambíguo** — normalizar para hex (ou `color_hex`); pré-requisito das bolinhas
    de cor no diário.
 5. **Offline, foto no diário e gamificação** — fases posteriores.

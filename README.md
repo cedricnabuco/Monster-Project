@@ -13,20 +13,24 @@ diário de consumo e um painel de estatísticas que evolui a cada registro.
 
 - **Catálogo de Monsters** — lista de todas as latas/sabores. Para cada uma você pode:
   - marcar se já experimentou;
-  - dar uma nota em estrelas (1–5);
-  - escrever um comentário/nota pessoal.
+  - dar uma nota em **estrelas inteiras, de 1 a 7** (clique único por estrela);
+  - escrever um comentário/nota pessoal;
+  - **remover a lata** do catálogo (com confirmação; apaga também a avaliação e os
+    registros de consumo daquele Monster).
 - **Ficha de cada lata** — sabor, cafeína (mg), calorias, açúcar, linha/edição, país.
 - **Foto da lata (opcional)** — imagem do produto no catálogo.
 - **Ranking** — classificação de todos os Monsters que você já tomou, ordenados pela sua nota.
 - **Diário de consumo** — toda vez que tomar um Monster, você abre o app, escolhe qual foi
-  e registra a situação (contexto, humor, local etc.).
+  e registra a situação (contexto, humor, local etc.). Cada registro pode ser
+  **editado** (sabor, data/hora, situação) ou **apagado** (com confirmação) direto no diário.
 - **Streaks** — sequência de dias consecutivos com consumo registrado. O valor é o
   total de Monsters tomados dentro da sequência (vários no mesmo dia somam); um dia
   sem registro quebra a sequência. O **streak atual** aparece no topo (header) e o
   **recorde** fica no painel de estatísticas.
 - **Estatísticas e gráficos** — painel que atualiza automaticamente a cada registro
-  (quantidade por sabor, consumo ao longo do tempo, cafeína acumulada, favoritos...).
-  Agregações por dia usam o **dia local** (mesmo critério do diário).
+  (quantidade por sabor, consumo ao longo do tempo, **consumo por semana** em barras,
+  cafeína acumulada, favoritos...). Agregações por dia (e por semana) usam o
+  **dia local** (mesmo critério do diário).
 
 > 💡 As ideias futuras e o backlog do projeto estão em
 > [DevPlan.md](./DevPlan.md).
@@ -118,8 +122,14 @@ Separação entre **o produto** (catálogo) e **o que você consumiu** (registro
 
 - **Monster** — dados do produto: nome, linha/edição, cor, sabor, cafeína (mg),
   calorias, açúcar, país, foto (opcional).
-- **Review** — sua avaliação de um Monster: experimentado (sim/não), estrelas (1–5), nota pessoal.
+- **Review** — sua avaliação de um Monster: experimentado (sim/não), nota em estrelas
+  inteiras (`stars`, inteiro de 1 a 7), nota pessoal.
 - **ConsumptionLog** — registro diário: qual Monster, data/hora, situação/contexto.
+
+> ℹ️ A nota é guardada como inteiro `stars` (1–7): escala simples de estrelas
+> inteiras, sem meia estrela, o que evita imprecisão de ponto flutuante e mantém
+> o ranking exato. A média exibida (`average_stars`) é a média aritmética direta
+> de `stars`.
 
 Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
@@ -139,13 +149,21 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e .            # ou: pip install -r requirements.txt
 Copy-Item .env.example .env # opcional; o padrão já usa SQLite
-alembic upgrade head        # cria o schema no banco (monster.db em dev)
+alembic upgrade head        # cria/atualiza o schema no banco (monster.db em dev)
 python -m app.seed          # opcional: popula alguns Monsters de exemplo
 uvicorn app.main:app --reload
 ```
 
 - API em `http://localhost:8000`
 - Documentação interativa (Swagger) em `http://localhost:8000/docs`
+
+> ⚠️ **Já tem um `monster.db` de antes da escala de 7 estrelas?** O schema mudou
+> (a coluna `reviews.half_stars` virou `stars`, agora de 1 a 7). Rode
+> `alembic upgrade head` dentro de `backend/` para aplicar a migração
+> `0003_seven_stars` — ela reescala proporcionalmente as notas existentes
+> (1–10 → 1–7, onde 10 → 7 e 1 → 1) sem perder dados. Se um dia precisar reverter,
+> `alembic downgrade -1` desfaz. Garanta que a variável de ambiente `DATABASE_URL`
+> não esteja apontando para um banco de teste antes de migrar.
 
 **`DATABASE_URL`** controla o banco (lido do ambiente ou de `backend/.env`):
 

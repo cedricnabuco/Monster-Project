@@ -62,7 +62,7 @@ export default function MonsterCard({
           </p>
           <div className="mt-1">
             {tried ? (
-              <StarRating value={review?.half_stars ?? null} size="sm" />
+              <StarRating value={review?.stars ?? null} size="sm" />
             ) : (
               <span className="text-xs text-monster-muted">Não provado</span>
             )}

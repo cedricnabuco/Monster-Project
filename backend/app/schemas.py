@@ -41,7 +41,7 @@ class ReviewOut(BaseModel):
     id: int
     monster_id: int
     tried: bool
-    half_stars: int | None
+    stars: int | None
     note: str | None
     updated_at: datetime
 
@@ -57,7 +57,7 @@ class MonsterOut(MonsterBase):
 # ──────────────────────────── Review ────────────────────────────
 class ReviewUpsert(BaseModel):
     tried: bool = True
-    half_stars: int | None = Field(default=None, ge=1, le=10)
+    stars: int | None = Field(default=None, ge=1, le=7)
     note: str | None = None
 
 

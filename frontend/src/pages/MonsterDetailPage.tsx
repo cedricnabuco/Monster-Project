@@ -38,14 +38,14 @@ export default function MonsterDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monsterId])
 
-  async function saveReview(patch: { tried?: boolean; half_stars?: number | null; note?: string | null }) {
+  async function saveReview(patch: { tried?: boolean; stars?: number | null; note?: string | null }) {
     if (!monster) return
     const review = monster.review
     setSavingReview(true)
     try {
       const updated = await upsertReview(monster.id, {
         tried: patch.tried ?? review?.tried ?? true,
-        half_stars: patch.half_stars ?? review?.half_stars ?? null,
+        stars: patch.stars ?? review?.stars ?? null,
         note: patch.note ?? review?.note ?? null,
       })
       setMonster({ ...monster, review: updated })
@@ -228,6 +228,15 @@ export default function MonsterDetailPage() {
       <div className="card flex flex-col gap-4">
         <h3 className="font-semibold">Minha avaliação</h3>
 
+        <div>
+          <span className="label">Estrelas</span>
+          <StarRating
+            value={review?.stars ?? null}
+            size="md"
+            onChange={(stars) => void saveReview({ tried: true, stars })}
+          />
+        </div>
+
         <label className="flex items-center gap-3">
           <input
             type="checkbox"
@@ -237,15 +246,6 @@ export default function MonsterDetailPage() {
           />
           <span>Já experimentei</span>
         </label>
-
-        <div>
-          <span className="label">Estrelas</span>
-          <StarRating
-            value={review?.half_stars ?? null}
-            size="lg"
-            onChange={(half_stars) => void saveReview({ tried: true, half_stars })}
-          />
-        </div>
 
         <div>
           <label className="label" htmlFor="note">Nota pessoal</label>

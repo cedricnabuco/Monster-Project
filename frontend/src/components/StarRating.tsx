@@ -1,15 +1,22 @@
+import { useState } from 'react'
+
 interface StarRatingProps {
-  // Rating in half-stars (0–10). null renders as empty.
+  // Rating as whole stars (1–7). null renders as empty.
   value: number | null
-  // When provided, the component becomes interactive and emits half-stars (1–10).
-  onChange?: (halfStars: number) => void
+  // When provided, the component becomes interactive and emits whole stars (1–7).
+  onChange?: (stars: number) => void
   size?: 'sm' | 'md' | 'lg'
 }
 
-const SIZES: Record<NonNullable<StarRatingProps['size']>, string> = {
-  sm: 'text-base',
-  md: 'text-xl',
-  lg: 'text-3xl',
+// Font size per preset plus a matching square box so each star has a real,
+// clickable area covering the whole star.
+const SIZES: Record<
+  NonNullable<StarRatingProps['size']>,
+  { text: string; box: string }
+> = {
+  sm: { text: 'text-base', box: 'h-4 w-4' },
+  md: { text: 'text-xl', box: 'h-6 w-6' },
+  lg: { text: 'text-3xl', box: 'h-9 w-9' },
 }
 
 export default function StarRating({
@@ -18,62 +25,46 @@ export default function StarRating({
   size = 'md',
 }: StarRatingProps) {
   const interactive = typeof onChange === 'function'
-  const v = Math.max(0, Math.min(10, value ?? 0))
+  const v = Math.max(0, Math.min(7, value ?? 0))
+  // Whole-star value under the cursor while hovering (1–7), or null.
+  const [hover, setHover] = useState<number | null>(null)
+
+  // When hovering an interactive widget, preview the hovered value instead.
+  const shown = interactive && hover != null ? hover : v
+  const { text, box } = SIZES[size]
 
   return (
-    <div className={`inline-flex items-center gap-1 ${SIZES[size]}`}>
-      {[1, 2, 3, 4, 5].map((i) => {
-        const full = v >= i * 2
-        const half = v === i * 2 - 1
+    <div
+      className={`inline-flex items-center gap-1 ${text}`}
+      onMouseLeave={() => interactive && setHover(null)}
+    >
+      {[1, 2, 3, 4, 5, 6, 7].map((i) => {
+        const full = shown >= i
 
         if (interactive) {
-          // Two 50%-width hit targets per star: left = half (i*2-1), right = full (i*2).
+          // One single hit target per star covering the whole star.
           return (
-            <span key={i} className="relative inline-block">
-              {/* Glyph underneath: filled star when full/half, empty otherwise. */}
+            <span key={i} className={`relative inline-block ${box}`}>
               <span
                 aria-hidden
-                className={
-                  full || half ? 'text-monster-accent' : 'text-monster-border'
-                }
+                className={`absolute inset-0 flex items-center justify-center ${
+                  full ? 'text-monster-accent' : 'text-monster-border'
+                }`}
               >
-                {full || half ? '★' : '☆'}
+                {full ? '★' : '☆'}
               </span>
-              {half && (
-                <span
-                  aria-hidden
-                  className="absolute inset-0 w-1/2 overflow-hidden text-monster-accent"
-                >
-                  ★
-                </span>
-              )}
               <button
                 type="button"
-                aria-label={`${i * 2 - 1} meia-estrela${i > 1 ? 's' : ''}`}
-                onClick={() => onChange?.(i * 2 - 1)}
-                className="absolute inset-y-0 left-0 w-1/2 cursor-pointer"
-              />
-              <button
-                type="button"
-                aria-label={`${i * 2} estrela${i > 1 ? 's' : ''}`}
-                onClick={() => onChange?.(i * 2)}
-                className="absolute inset-y-0 right-0 w-1/2 cursor-pointer"
+                aria-label={`${i} estrela${i > 1 ? 's' : ''}`}
+                onClick={() => onChange?.(i)}
+                onMouseEnter={() => setHover(i)}
+                className="absolute inset-0 z-10 w-full cursor-pointer"
               />
             </span>
           )
         }
 
         // Non-interactive display.
-        if (half) {
-          return (
-            <span key={i} className="relative inline-block" aria-hidden>
-              <span className="text-monster-border">☆</span>
-              <span className="absolute inset-0 w-1/2 overflow-hidden text-monster-accent">
-                ★
-              </span>
-            </span>
-          )
-        }
         return (
           <span
             key={i}

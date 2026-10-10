@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from contextlib import contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,9 +14,15 @@ from app.database import Base, get_db
 from app.main import app
 
 
-@pytest.fixture()
-def client() -> Generator[TestClient, None, None]:
-    # In-memory SQLite shared across connections via StaticPool.
+@contextmanager
+def fresh_client() -> Generator[TestClient, None, None]:
+    """Yield a TestClient backed by a brand-new in-memory SQLite database.
+
+    Each call builds and tears down its own engine, so callers get a fully
+    isolated database. This is what property-based tests use to obtain a clean
+    slate per generated example (a function-scoped fixture would be reused
+    across all examples of a single ``@given`` run and leak state).
+    """
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -32,11 +39,19 @@ def client() -> Generator[TestClient, None, None]:
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as test_client:
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+@pytest.fixture()
+def client() -> Generator[TestClient, None, None]:
+    with fresh_client() as test_client:
         yield test_client
-    app.dependency_overrides.clear()
-    Base.metadata.drop_all(bind=engine)
-    engine.dispose()
 
 
 def make_monster(client: TestClient, **overrides) -> dict:

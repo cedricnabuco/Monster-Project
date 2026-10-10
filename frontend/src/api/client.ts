@@ -60,7 +60,7 @@ export async function updateMonster(
   return data
 }
 
-// Ranking: tried monsters, half_stars desc (unrated last).
+// Ranking: tried monsters, stars desc (unrated last).
 export async function getRanking(): Promise<Monster[]> {
   const { data } = await api.get<Monster[]>('/monsters/ranking')
   return data

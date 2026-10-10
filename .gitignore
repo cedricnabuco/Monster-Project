@@ -24,6 +24,8 @@ logs/
 # Dumps / back-ups locais / exportações
 *.sqlite3
 *.db
+*.db.bak-*
+*.bak
 backups/
 exports/
 *.dump
