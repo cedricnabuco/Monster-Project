@@ -7,6 +7,14 @@
     color-scheme: dark;
   }
 
+  @font-face {
+    font-family: 'Green Energy';
+    src: url('/fonts/GreenEnergy.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+  }
+
   html,
   body,
   #root {

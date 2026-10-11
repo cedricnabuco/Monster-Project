@@ -21,9 +21,11 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'Avenir', 'Helvetica', 'Arial', 'sans-serif'],
+        display: ['"Green Energy"', 'Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         neon: '0 0 12px rgba(57, 255, 20, 0.35)',
+        'neon-lg': '0 0 24px rgba(57, 255, 20, 0.5)',
       },
     },
   },
