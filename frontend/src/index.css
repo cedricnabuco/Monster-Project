@@ -57,4 +57,12 @@
   .label {
     @apply mb-1 block text-xs font-medium uppercase tracking-wide text-monster-muted;
   }
+
+  /* Neon-green glow applied to filled rating stars (★). The relative
+     text-shadow radii keep the glow proportional across the sm/md/lg sizes. */
+  .star-glow {
+    text-shadow:
+      0 0 6px rgba(57, 255, 20, 0.7),
+      0 0 12px rgba(57, 255, 20, 0.4);
+  }
 }

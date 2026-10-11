@@ -48,7 +48,7 @@ export default function StarRating({
               <span
                 aria-hidden
                 className={`absolute inset-0 flex items-center justify-center ${
-                  full ? 'text-monster-accent' : 'text-monster-border'
+                  full ? 'text-monster-accent star-glow' : 'text-monster-muted'
                 }`}
               >
                 {full ? '★' : '☆'}
@@ -69,7 +69,7 @@ export default function StarRating({
           <span
             key={i}
             aria-hidden
-            className={full ? 'text-monster-accent' : 'text-monster-border'}
+            className={full ? 'text-monster-accent star-glow' : 'text-monster-muted'}
           >
             {full ? '★' : '☆'}
           </span>
