@@ -31,12 +31,57 @@ def test_monster_crud(client):
     assert resp.json()["id"] == monster_id
 
     # patch
-    resp = client.patch(f"/monsters/{monster_id}", json={"color": "Yellow"})
+    resp = client.patch(f"/monsters/{monster_id}", json={"color": "#FFFF00"})
     assert resp.status_code == 200
-    assert resp.json()["color"] == "Yellow"
+    assert resp.json()["color"] == "#FFFF00"
 
     # missing
     assert client.get("/monsters/9999").status_code == 404
+
+
+def test_monster_color_hex_validation(client):
+    """color must be null or a full #RRGGBB hex string (DevPlan 'color ambíguo').
+
+    - A valid #RRGGBB value is accepted and round-trips.
+    - null is accepted.
+    - A Portuguese color name (non-hex) is rejected with 422.
+    - 3-digit #RGB shorthand is rejected with 422.
+    """
+    # Accepts #RRGGBB.
+    created = make_monster(client, name="Hex Can", color="#FF6A00")
+    assert created["color"] == "#FF6A00"
+
+    # Accepts null.
+    none_color = make_monster(client, name="No Color", color=None)
+    assert none_color["color"] is None
+
+    # Rejects a Portuguese color name.
+    resp = client.post("/monsters", json={"name": "Nome Cor", "color": "Preto"})
+    assert resp.status_code == 422
+
+    # Rejects 3-digit shorthand.
+    resp = client.post("/monsters", json={"name": "Short Hex", "color": "#f60"})
+    assert resp.status_code == 422
+
+    # PATCH is validated too.
+    mid = created["id"]
+    assert client.patch(f"/monsters/{mid}", json={"color": "Verde"}).status_code == 422
+    assert client.patch(f"/monsters/{mid}", json={"color": "#00ff00"}).status_code == 200
+
+
+def test_monster_background_image_round_trips(client):
+    """background_image persists on create and can be updated/cleared."""
+    created = make_monster(
+        client,
+        name="BG Can",
+        background_image="/images/monsters/mango-loco/bg.jpg",
+    )
+    assert created["background_image"] == "/images/monsters/mango-loco/bg.jpg"
+
+    mid = created["id"]
+    resp = client.patch(f"/monsters/{mid}", json={"background_image": None})
+    assert resp.status_code == 200
+    assert resp.json()["background_image"] is None
 
 
 def test_duplicate_monster_name_conflict(client):

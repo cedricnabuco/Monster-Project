@@ -29,6 +29,9 @@ class Monster(Base):
     sugar_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     country: Mapped[str | None] = mapped_column(String(80), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Site-root-relative path to a curated per-can background image, e.g.
+    # "/images/monsters/mango-loco/bg.jpg" (null when no curated art exists).
+    background_image: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

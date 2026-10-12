@@ -1,9 +1,29 @@
 """Pydantic v2 schemas for request/response models."""
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+# ``color`` is normalized to a full 6-digit hex string (``#RRGGBB``) or null.
+# This resolves the DevPlan.md "color ambíguo" backlog item: the seed used to
+# store Portuguese names (e.g. "Preto/Prata") that are not valid CSS colors.
+# 3-digit ``#RGB`` shorthand is intentionally rejected — the frontend drives
+# inline styles from this value and expects the full form.
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _validate_hex_color(value: str | None) -> str | None:
+    """Accept null or a full ``#RRGGBB`` hex string; reject anything else."""
+    if value is None:
+        return value
+    if not _HEX_COLOR_RE.fullmatch(value):
+        raise ValueError(
+            "color must be null or a hex string in the form #RRGGBB "
+            "(6 hex digits; 3-digit shorthand and color names are rejected)"
+        )
+    return value
 
 
 # ──────────────────────────── Monster ────────────────────────────
@@ -18,6 +38,12 @@ class MonsterBase(BaseModel):
     sugar_g: int | None = Field(default=None, ge=0)
     country: str | None = Field(default=None, max_length=80)
     photo_url: str | None = Field(default=None, max_length=500)
+    background_image: str | None = Field(default=None, max_length=500)
+
+    @field_validator("color")
+    @classmethod
+    def _color_is_hex(cls, value: str | None) -> str | None:
+        return _validate_hex_color(value)
 
 
 class MonsterCreate(MonsterBase):
@@ -35,6 +61,12 @@ class MonsterUpdate(BaseModel):
     sugar_g: int | None = Field(default=None, ge=0)
     country: str | None = Field(default=None, max_length=80)
     photo_url: str | None = Field(default=None, max_length=500)
+    background_image: str | None = Field(default=None, max_length=500)
+
+    @field_validator("color")
+    @classmethod
+    def _color_is_hex(cls, value: str | None) -> str | None:
+        return _validate_hex_color(value)
 
 
 class ReviewOut(BaseModel):
