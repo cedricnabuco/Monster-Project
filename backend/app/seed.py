@@ -118,8 +118,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Ultra Peachy Keen",
         "line": "Ultra",
-        "color": "#FFB07C",  # pêssego
-        "background_image": None,
+        "color": "#DD9080",  # pêssego (ajustado p/ a arte)
+        "background_image": "/images/monsters/ultra-peachy-keen/bg.jpg",
         "flavor": "Pêssego",
         "caffeine_mg": 150,
         "volume_ml": 473,
@@ -145,7 +145,7 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Juice Mango Loco",
         "line": "Juice",
-        "color": "#FF6A00",  # laranja Mango Loco (igual ao card atual)
+        "color": "#FDA619",  # laranja Mango Loco (ajustado p/ a arte)
         "background_image": "/images/monsters/mango-loco/bg.jpg",
         "flavor": "Manga com suco de fruta",
         "caffeine_mg": 150,

@@ -57,10 +57,12 @@ function PodiumCard({ monster, rank }: { monster: Monster; rank: number }) {
       <Link
         to={`/monsters/${monster.id}`}
         aria-label={`${rank}º lugar: ${monster.name}`}
-        className={`group relative flex ${size.card} flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-monster-surface bg-cover bg-center shadow-neon-lg transition-shadow`}
+        className={`group relative flex ${size.card} flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-monster-surface bg-cover bg-center transition-shadow`}
         style={{
           backgroundImage: `url('${monster.background_image}')`,
           borderColor: accent,
+          // Ambient glow in the can's own color (replaces the fixed green neon).
+          boxShadow: `0 0 24px ${accent}66`,
         }}
       >
         {/* Dark scrim: above the image, behind the text, for readability. */}
@@ -110,8 +112,12 @@ function PodiumCard({ monster, rank }: { monster: Monster; rank: number }) {
     <Link
       to={`/monsters/${monster.id}`}
       aria-label={`${rank}º lugar: ${monster.name}`}
-      className={`group relative flex ${size.card} flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border bg-gradient-to-br from-monster-surface-2 to-monster-surface px-4 py-5 text-center transition-shadow hover:shadow-neon sm:gap-3`}
-      style={{ borderColor: accent }}
+      className={`group relative flex ${size.card} flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border bg-gradient-to-br from-monster-surface-2 to-monster-surface px-4 py-5 text-center transition-shadow sm:gap-3`}
+      style={{
+        borderColor: accent,
+        // Ambient glow in the can's own color (replaces the fixed green neon).
+        boxShadow: `0 0 20px ${accent}4d`,
+      }}
     >
       <span
         className={`absolute left-3 top-3 flex items-center justify-center rounded-full font-black text-black ${size.badge}`}
