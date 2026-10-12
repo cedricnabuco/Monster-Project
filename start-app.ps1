@@ -105,16 +105,40 @@ foreach ($port in 8000, 5173) {
 # ---------------------------------------------------------------------------
 $venv = Join-Path $Backend '.venv'
 $venvPython = Join-Path $venv 'Scripts\python.exe'
-if (-not (Test-Path $venvPython)) {
+$freshVenv = -not (Test-Path $venvPython)
+if ($freshVenv) {
     Write-Host "Criando venv do backend..." -ForegroundColor Yellow
     python -m venv $venv
     & $venvPython -m pip install --upgrade pip | Out-Null
     & $venvPython -m pip install -e $Backend | Out-Null
-    Push-Location $Backend
-    & $venvPython -m alembic upgrade head
+}
+
+# Backup de seguranca ANTES de qualquer migracao: se ja existe um monster.db,
+# copia para um .bak com timestamp. Migracoes nunca devem apagar dados do
+# usuario (avaliacoes/diario), mas um backup barato garante que da para voltar
+# ao estado anterior se algo der errado num upgrade futuro.
+$devDb = Join-Path $Backend 'monster.db'
+if (Test-Path $devDb) {
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $backup = Join-Path $Backend "monster.db.bak-prestart-$stamp"
+    Copy-Item -LiteralPath $devDb -Destination $backup
+    Write-Host "Backup do banco criado: $(Split-Path -Leaf $backup)" -ForegroundColor DarkGray
+}
+
+# Sempre aplicar migracoes pendentes (idempotente: se ja estiver em head, nao
+# faz nada). Isto evita o backend subir com schema desatualizado quando uma
+# migracao nova entra mas o venv ja existia de antes.
+Push-Location $Backend
+& $venvPython -m alembic upgrade head
+if ($freshVenv) {
+    # Seed so na primeira criacao, para nao duplicar dados a cada start.
     & $venvPython -m app.seed
-    Pop-Location
+}
+Pop-Location
+if ($freshVenv) {
     Write-Host "Backend preparado (venv + schema + seed)." -ForegroundColor Green
+} else {
+    Write-Host "Backend: migracoes aplicadas (schema em head)." -ForegroundColor Green
 }
 
 # ---------------------------------------------------------------------------

@@ -7,6 +7,14 @@
     color-scheme: dark;
   }
 
+  @font-face {
+    font-family: 'Green Energy';
+    src: url('/fonts/GreenEnergy.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+  }
+
   html,
   body,
   #root {
@@ -48,5 +56,55 @@
 
   .label {
     @apply mb-1 block text-xs font-medium uppercase tracking-wide text-monster-muted;
+  }
+
+  /* Neon-green glow applied to filled rating stars (★). Uses a tight inner
+     halo so the glow stays visible even when the parent card clips overflow
+     (podium cards use overflow-hidden for their rounded corners / bg image). */
+  .star-glow {
+    text-shadow:
+      0 0 2px rgba(57, 255, 20, 0.95),
+      0 0 5px rgba(57, 255, 20, 0.8),
+      0 0 10px rgba(57, 255, 20, 0.5);
+  }
+
+  /* Dark-halo glow for stars layered over a per-can background photo. The glyph
+     colour comes from the element's own inline style (the can's hex accent);
+     here we add ONLY a dark halo so the stars stay readable over the image
+     without washing the colour toward white. */
+  .star-glow-on-photo {
+    text-shadow:
+      0 0 3px rgba(0, 0, 0, 1),
+      0 1px 3px rgba(0, 0, 0, 1),
+      0 0 6px rgba(0, 0, 0, 0.9);
+  }
+
+  /* Subtle glow for hex-coloured stars on a neutral card: the halo tracks the
+     glyph colour (currentColor), so it adapts to whatever hex accent is set. */
+  .star-glow-hex {
+    text-shadow:
+      0 0 2px currentColor,
+      0 0 6px color-mix(in srgb, currentColor 55%, transparent);
+  }
+
+  /* Neon-green glow for display titles (e.g. the Ranking header). Tight inner
+     halo so it survives clipping and reads well at small mobile sizes. */
+  .text-glow {
+    text-shadow:
+      0 0 2px rgba(57, 255, 20, 0.9),
+      0 0 6px rgba(57, 255, 20, 0.6),
+      0 0 14px rgba(57, 255, 20, 0.35);
+  }
+
+  /* Dark-halo title glow for a display name layered over a per-can background
+     photo (the monster name on a podium card). The glyph colour comes from the
+     element's own inline style (the can's hex accent); this helper adds only a
+     dark halo for readability over the image. */
+  .text-glow-on-photo {
+    text-shadow:
+      0 0 2px rgba(0, 0, 0, 1),
+      0 1px 3px rgba(0, 0, 0, 1),
+      0 2px 6px rgba(0, 0, 0, 0.95),
+      0 0 10px rgba(0, 0, 0, 0.8);
   }
 }

@@ -58,7 +58,7 @@ def make_monster(client: TestClient, **overrides) -> dict:
     payload = {
         "name": "Monster Original",
         "line": "Original",
-        "color": "Green",
+        "color": "#39FF14",
         "flavor": "Original",
         "caffeine_mg": 160,
         "calories": 210,

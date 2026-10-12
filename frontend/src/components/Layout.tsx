@@ -43,7 +43,10 @@ export default function Layout({ children }: { children: ReactNode }) {
     <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col">
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-monster-border bg-monster-bg/90 px-4 py-3 backdrop-blur">
         <h1 className="text-lg font-bold tracking-tight">
-          <span className="text-monster-accent">Monster</span> Project
+          <span className="font-display text-xl uppercase tracking-wide text-monster-accent">
+            Monster
+          </span>{' '}
+          Project
         </h1>
         {currentStreak != null && currentStreak > 0 && (
           <span

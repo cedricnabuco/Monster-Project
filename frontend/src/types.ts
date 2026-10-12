@@ -22,6 +22,9 @@ export interface Monster {
   sugar_g: number | null
   country: string | null
   photo_url: string | null
+  // Site-root-relative path to a curated per-can background image
+  // (e.g. "/images/monsters/mango-loco/bg.jpg"), or null when none exists.
+  background_image: string | null
   created_at: string
   // The list endpoint embeds the related review (1:1), may be null.
   review: Review | null
@@ -38,6 +41,7 @@ export interface MonsterCreate {
   sugar_g?: number | null
   country?: string | null
   photo_url?: string | null
+  background_image?: string | null
 }
 
 export type MonsterUpdate = Partial<MonsterCreate>

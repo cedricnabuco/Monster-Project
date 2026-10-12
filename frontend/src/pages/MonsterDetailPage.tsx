@@ -85,7 +85,6 @@ export default function MonsterDetailPage() {
       calories: monster.calories,
       sugar_g: monster.sugar_g,
       country: monster.country,
-      photo_url: monster.photo_url,
     })
     setEditing(true)
   }
@@ -216,16 +215,6 @@ export default function MonsterDetailPage() {
               className="input"
               value={editForm.country ?? ''}
               onChange={(e) => setEditForm((f) => ({ ...f, country: e.target.value }))}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="label">Foto da lata (URL)</label>
-            <input
-              className="input"
-              value={editForm.photo_url ?? ''}
-              onChange={(e) =>
-                setEditForm((f) => ({ ...f, photo_url: e.target.value || null }))
-              }
             />
           </div>
           <div className="flex justify-end gap-2 sm:col-span-2">

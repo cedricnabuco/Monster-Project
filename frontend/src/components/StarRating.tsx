@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 
 interface StarRatingProps {
   // Rating as whole stars (1–7). null renders as empty.
@@ -6,23 +6,33 @@ interface StarRatingProps {
   // When provided, the component becomes interactive and emits whole stars (1–7).
   onChange?: (stars: number) => void
   size?: 'sm' | 'md' | 'lg'
+  // Classes applied to filled stars (★). Defaults to the neon green glow; the
+  // top-1 podium card overrides it to keep the glow readable over the photo.
+  fullStarClassName?: string
+  // Inline style applied to filled stars (★). Used to force an exact colour
+  // (e.g. a can's hex accent on a podium card) that beats any class colour.
+  fullStarStyle?: CSSProperties
 }
 
 // Font size per preset plus a matching square box so each star has a real,
 // clickable area covering the whole star.
+// Each preset scales up only from the `sm:` breakpoint (>=640px) so stars stay
+// compact on phones (where podium cards are tight) and grow on larger screens.
 const SIZES: Record<
   NonNullable<StarRatingProps['size']>,
   { text: string; box: string }
 > = {
-  sm: { text: 'text-base', box: 'h-4 w-4' },
-  md: { text: 'text-xl', box: 'h-6 w-6' },
-  lg: { text: 'text-3xl', box: 'h-9 w-9' },
+  sm: { text: 'text-sm sm:text-base', box: 'h-3.5 w-3.5 sm:h-4 sm:w-4' },
+  md: { text: 'text-base sm:text-xl', box: 'h-5 w-5 sm:h-6 sm:w-6' },
+  lg: { text: 'text-xl sm:text-3xl', box: 'h-6 w-6 sm:h-9 sm:w-9' },
 }
 
 export default function StarRating({
   value,
   onChange,
   size = 'md',
+  fullStarClassName = 'text-monster-accent star-glow',
+  fullStarStyle,
 }: StarRatingProps) {
   const interactive = typeof onChange === 'function'
   const v = Math.max(0, Math.min(7, value ?? 0))
@@ -35,7 +45,7 @@ export default function StarRating({
 
   return (
     <div
-      className={`inline-flex items-center gap-1 ${text}`}
+      className={`inline-flex items-center gap-0.5 sm:gap-1 ${text}`}
       onMouseLeave={() => interactive && setHover(null)}
     >
       {[1, 2, 3, 4, 5, 6, 7].map((i) => {
@@ -47,8 +57,9 @@ export default function StarRating({
             <span key={i} className={`relative inline-block ${box}`}>
               <span
                 aria-hidden
+                style={full ? fullStarStyle : undefined}
                 className={`absolute inset-0 flex items-center justify-center ${
-                  full ? 'text-monster-accent' : 'text-monster-border'
+                  full ? fullStarClassName : 'text-monster-muted'
                 }`}
               >
                 {full ? '★' : '☆'}
@@ -69,7 +80,8 @@ export default function StarRating({
           <span
             key={i}
             aria-hidden
-            className={full ? 'text-monster-accent' : 'text-monster-border'}
+            style={full ? fullStarStyle : undefined}
+            className={full ? fullStarClassName : 'text-monster-muted'}
           >
             {full ? '★' : '☆'}
           </span>
