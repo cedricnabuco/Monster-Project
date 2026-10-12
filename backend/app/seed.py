@@ -67,7 +67,7 @@ SEED_MONSTERS: list[dict] = [
         "name": "Ultra Branco",
         "line": "Ultra",
         "color": "#E5E7EB",  # branco acinzentado
-        "background_image": None,
+        "background_image": "/images/monsters/ultra-branco/bg.jpg",
         "flavor": "Cítrico leve",
         "caffeine_mg": 150,
         "volume_ml": 473,
