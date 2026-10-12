@@ -5,111 +5,137 @@ import StarRating from '../components/StarRating'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import type { Monster } from '../types'
 
-// Per-position styling for the podium rank badge (top 1/2/3). The gold/silver/
-// bronze feel stays inside the dark/neon-green brand palette.
-const BADGE_STYLES: Record<number, string> = {
-  1: 'bg-monster-accent text-black shadow-neon-lg',
-  2: 'bg-monster-surface-2 text-monster-accent-soft border border-monster-accent/60',
-  3: 'bg-monster-surface-2 text-monster-accent/80 border border-monster-accent/30',
-}
+// Brand neon green — the fallback accent when a can has no curated hex color.
+const BRAND_ACCENT = '#39FF14'
 
-// Readability helper for text layered over the top-1 background photo.
+// Readability helper for the note text layered over a background photo.
 const PHOTO_TEXT_SHADOW = '[text-shadow:_0_2px_8px_rgba(0,0,0,0.9),_0_0_2px_rgba(0,0,0,0.9)]'
 
-function PodiumCard({ monster, rank }: { monster: Monster; rank: number }) {
-  const isTopOne = rank === 1
+// Per-position sizing. Top-1 stays taller/larger for emphasis; the only other
+// per-position difference is the rank number shown in the badge.
+const POSITION_SIZES: Record<
+  number,
+  { card: string; title: string; stars: 'md' | 'lg'; badge: string }
+> = {
+  1: {
+    card: 'min-h-[13rem] sm:min-h-[16rem]',
+    title: 'text-3xl sm:text-5xl',
+    stars: 'lg',
+    badge: 'h-10 w-10 text-xl sm:h-12 sm:w-12',
+  },
+  2: {
+    card: 'min-h-[9rem] sm:min-h-[10rem]',
+    title: 'text-2xl sm:text-3xl',
+    stars: 'md',
+    badge: 'h-9 w-9 text-base sm:h-11 sm:w-11 sm:text-lg',
+  },
+  3: {
+    card: 'min-h-[9rem] sm:min-h-[10rem]',
+    title: 'text-2xl sm:text-3xl',
+    stars: 'md',
+    badge: 'h-9 w-9 text-base sm:h-11 sm:w-11 sm:text-lg',
+  },
+}
 
-  if (isTopOne) {
-    // Top-1: fundoMangoLoco.jpg background + dark scrim + text-shadow.
+// A single data-driven podium card for positions 1/2/3. All styling comes from
+// the monster's own data (background_image + hex color), never from the rank:
+//   - With a background_image: render it as the card background + a dark scrim,
+//     and drive the accent (name/stars/badge/border) from the hex color via
+//     inline styles (Tailwind can't emit arbitrary runtime-hex classes).
+//   - With a color but no background_image: neutral/brand card, hex accent.
+//   - With neither: neutral card with the green brand accent.
+function PodiumCard({ monster, rank }: { monster: Monster; rank: number }) {
+  const size = POSITION_SIZES[rank] ?? POSITION_SIZES[3]
+  const hasPhoto = Boolean(monster.background_image)
+  const accent = monster.color ?? BRAND_ACCENT
+
+  if (hasPhoto) {
+    // Photo card: image background + dark scrim (readability — required), with
+    // the hex accent applied to name/stars/badge/border via inline styles and
+    // dark-halo glow helpers for legibility over the photo.
     return (
       <Link
         to={`/monsters/${monster.id}`}
-        aria-label={`1º lugar: ${monster.name}`}
-        className="group relative flex min-h-[11rem] overflow-hidden rounded-xl border border-monster-accent bg-monster-surface bg-[url('/images/fundoMangoLoco.jpg')] bg-cover bg-center shadow-neon-lg transition-shadow hover:shadow-neon-lg"
+        aria-label={`${rank}º lugar: ${monster.name}`}
+        className={`group relative flex ${size.card} flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-monster-surface bg-cover bg-center shadow-neon-lg transition-shadow`}
+        style={{
+          backgroundImage: `url('${monster.background_image}')`,
+          borderColor: accent,
+        }}
       >
-        {/* Dark scrim: above the image, behind the text. */}
+        {/* Dark scrim: above the image, behind the text, for readability. */}
         <div
           aria-hidden
-          className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/40"
+          className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/40"
         />
-        <div className="relative z-10 flex w-full items-center gap-4 p-5">
-          <span
-            className={`flex h-14 w-14 flex-none items-center justify-center rounded-full text-2xl font-black ${BADGE_STYLES[1]}`}
+        {/* Rank badge pinned to the top-left corner. */}
+        <span
+          className={`absolute left-3 top-3 z-20 flex items-center justify-center rounded-full font-black text-black ${size.badge}`}
+          style={{ backgroundColor: accent }}
+        >
+          {rank}
+        </span>
+        <div className="relative z-10 flex w-full flex-col items-center gap-2 px-4 py-5 text-center sm:gap-3 sm:py-6">
+          <p
+            className={`w-full truncate font-display uppercase tracking-wide text-glow-on-photo ${size.title}`}
+            style={{ color: accent }}
           >
-            1
-          </span>
-          {monster.photo_url ? (
-            <img
-              src={monster.photo_url}
-              alt={monster.name}
-              className="h-24 w-24 flex-none rounded-lg bg-black/40 object-contain p-1 ring-2 ring-monster-accent/70"
-            />
-          ) : (
-            <span
-              className="h-24 w-24 flex-none rounded-lg border-2 border-monster-accent/70"
-              style={{ backgroundColor: monster.color || '#171717' }}
-              aria-hidden
-            />
-          )}
-          <div className="min-w-0 flex-1">
-            <p
-              className={`truncate font-display text-3xl uppercase tracking-wide text-white ${PHOTO_TEXT_SHADOW}`}
-            >
-              {monster.name}
+            {monster.name}
+          </p>
+          <StarRating
+            value={monster.review?.stars ?? null}
+            size={size.stars}
+            fullStarClassName="star-glow-on-photo"
+            fullStarStyle={{ color: accent }}
+          />
+          {monster.review?.note && (
+            <p className={`line-clamp-2 max-w-sm text-xs text-monster-text/90 sm:text-sm ${PHOTO_TEXT_SHADOW}`}>
+              {monster.review.note}
             </p>
-            <div className={PHOTO_TEXT_SHADOW}>
-              <StarRating value={monster.review?.stars ?? null} size="lg" />
-            </div>
-            {monster.review?.note && (
-              <p className={`mt-1 line-clamp-2 text-sm text-monster-text/90 ${PHOTO_TEXT_SHADOW}`}>
-                {monster.review.note}
-              </p>
-            )}
-          </div>
+          )}
         </div>
       </Link>
     )
   }
 
-  // Top-2 / Top-3: aggressive gradient/border/badge styling, no background image.
-  const accentBorder =
-    rank === 2 ? 'border-monster-accent/60' : 'border-monster-accent/30'
+  // Neutral/brand card (no curated photo). The hex accent (or brand green)
+  // drives the name/stars/badge/border via inline styles.
+  const hasColor = Boolean(monster.color)
+  // With a hex color, drive the star glyph via inline style and suppress the
+  // default green glow class. Without a color, fall back to the brand green.
+  const titleGlow = hasColor ? '' : 'text-glow'
+  const starClassName = hasColor ? 'star-glow-hex' : 'text-monster-accent star-glow'
 
   return (
     <Link
       to={`/monsters/${monster.id}`}
       aria-label={`${rank}º lugar: ${monster.name}`}
-      className={`group relative flex min-h-[9rem] items-center gap-4 overflow-hidden rounded-xl border bg-gradient-to-br from-monster-surface-2 to-monster-surface p-5 transition-colors hover:border-monster-accent hover:shadow-neon ${accentBorder}`}
+      className={`group relative flex ${size.card} flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border bg-gradient-to-br from-monster-surface-2 to-monster-surface px-4 py-5 text-center transition-shadow hover:shadow-neon sm:gap-3`}
+      style={{ borderColor: accent }}
     >
       <span
-        className={`flex h-12 w-12 flex-none items-center justify-center rounded-full text-xl font-black ${BADGE_STYLES[rank]}`}
+        className={`absolute left-3 top-3 flex items-center justify-center rounded-full font-black text-black ${size.badge}`}
+        style={{ backgroundColor: accent }}
       >
         {rank}
       </span>
-      {monster.photo_url ? (
-        <img
-          src={monster.photo_url}
-          alt={monster.name}
-          className="h-20 w-20 flex-none rounded-lg bg-black/20 object-contain p-1"
-        />
-      ) : (
-        <span
-          className="h-20 w-20 flex-none rounded-lg border border-monster-border"
-          style={{ backgroundColor: monster.color || '#171717' }}
-          aria-hidden
-        />
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-xl font-bold uppercase tracking-wide text-monster-text">
-          {monster.name}
+      <p
+        className={`w-full truncate font-display uppercase tracking-wide ${size.title} ${titleGlow}`}
+        style={hasColor ? { color: accent } : undefined}
+      >
+        {monster.name}
+      </p>
+      <StarRating
+        value={monster.review?.stars ?? null}
+        size={size.stars}
+        fullStarClassName={starClassName}
+        fullStarStyle={hasColor ? { color: accent } : undefined}
+      />
+      {monster.review?.note && (
+        <p className="line-clamp-2 max-w-sm text-xs text-monster-muted">
+          {monster.review.note}
         </p>
-        <StarRating value={monster.review?.stars ?? null} size="md" />
-        {monster.review?.note && (
-          <p className="mt-1 line-clamp-2 text-xs text-monster-muted">
-            {monster.review.note}
-          </p>
-        )}
-      </div>
+      )}
     </Link>
   )
 }
@@ -138,10 +164,6 @@ export default function RankingPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <h2 className="font-display text-3xl uppercase tracking-wider text-monster-accent star-glow">
-        Ranking
-      </h2>
-
       {loading ? (
         <Loading />
       ) : error ? (
