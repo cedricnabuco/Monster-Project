@@ -14,12 +14,20 @@ from app.database import SessionLocal
 # Mercado Livre, Angeloni) — 2024-2026. Valores por lata de 473 ml, podem variar
 # levemente por lote/região. Linha Ultra: zero açúcar, ~10 kcal, ~150 mg cafeína.
 # Fotos: URLs oficiais de web-assests.monsterenergy.com.
+#
+# color: SEMPRE em HEX #RRGGBB (ou None). Resolve o item "color ambíguo" do
+#   DevPlan.md — antes guardávamos nomes em português ("Preto/Prata") que não
+#   são cores CSS válidas. O HEX escolhido por lata reflete o sabor/linha.
+# background_image: caminho relativo à raiz do site para a arte de fundo
+#   curada da lata (ex.: "/images/monsters/<slug>/bg.jpg"). Curado no lado do
+#   desenvolvimento (sem upload no app). None quando a lata ainda não tem arte.
 SEED_MONSTERS: list[dict] = [
     # ───────────────────────── Linha Original ─────────────────────────
     {
         "name": "Energy Original (Green)",
         "line": "Original",
-        "color": "Verde",
+        "color": "#39FF14",  # verde neon da marca
+        "background_image": None,
         "flavor": "Mistura energética original",
         "caffeine_mg": 160,
         "volume_ml": 473,
@@ -31,7 +39,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Energy Absolutely Zero",
         "line": "Original",
-        "color": "Preto/Prata",
+        "color": "#9CA3AF",  # prata/grafite
+        "background_image": None,
         "flavor": "Sabor original, zero açúcar",
         "caffeine_mg": 160,
         "volume_ml": 473,
@@ -43,7 +52,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Energy Zero Sugar",
         "line": "Original",
-        "color": "Preto",
+        "color": "#1F2937",  # quase preto
+        "background_image": None,
         "flavor": "Sabor original, zero açúcar",
         "caffeine_mg": 160,
         "volume_ml": 473,
@@ -56,7 +66,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Ultra Branco",
         "line": "Ultra",
-        "color": "Branco",
+        "color": "#E5E7EB",  # branco acinzentado
+        "background_image": None,
         "flavor": "Cítrico leve",
         "caffeine_mg": 150,
         "volume_ml": 473,
@@ -68,7 +79,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Ultra Watermelon",
         "line": "Ultra",
-        "color": "Rosa/Vermelho",
+        "color": "#FB4B6A",  # rosa-vermelho de melancia
+        "background_image": None,
         "flavor": "Melancia",
         "caffeine_mg": 150,
         "volume_ml": 473,
@@ -80,7 +92,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Ultra Violet",
         "line": "Ultra",
-        "color": "Roxo",
+        "color": "#8B5CF6",  # violeta
+        "background_image": None,
         "flavor": "Uva / frutas",
         "caffeine_mg": 150,
         "volume_ml": 473,
@@ -92,7 +105,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Ultra Fiesta Mango",
         "line": "Ultra",
-        "color": "Laranja",
+        "color": "#FF8A1E",  # laranja manga
+        "background_image": None,
         "flavor": "Manga",
         "caffeine_mg": 150,
         "volume_ml": 473,
@@ -104,7 +118,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Ultra Peachy Keen",
         "line": "Ultra",
-        "color": "Pêssego",
+        "color": "#FFB07C",  # pêssego
+        "background_image": None,
         "flavor": "Pêssego",
         "caffeine_mg": 150,
         "volume_ml": 473,
@@ -116,7 +131,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Ultra Strawberry Dreams",
         "line": "Ultra",
-        "color": "Rosa",
+        "color": "#FF6FA3",  # rosa morango
+        "background_image": None,
         "flavor": "Morango",
         "caffeine_mg": 150,
         "volume_ml": 473,
@@ -129,7 +145,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Juice Mango Loco",
         "line": "Juice",
-        "color": "Amarelo/Laranja",
+        "color": "#FF6A00",  # laranja Mango Loco (igual ao card atual)
+        "background_image": "/images/monsters/mango-loco/bg.jpg",
         "flavor": "Manga com suco de fruta",
         "caffeine_mg": 150,
         "volume_ml": 473,
@@ -141,7 +158,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Juice Pipeline Punch",
         "line": "Juice",
-        "color": "Laranja",
+        "color": "#FF8A1E",  # laranja tropical
+        "background_image": None,
         "flavor": "Maracujá, laranja e goiaba",
         "caffeine_mg": 160,
         "volume_ml": 473,
@@ -153,7 +171,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Juice Pacific Punch",
         "line": "Juice",
-        "color": "Azul/Vermelho",
+        "color": "#2563EB",  # azul pacífico
+        "background_image": None,
         "flavor": "Mix de frutas tropicais",
         "caffeine_mg": 160,
         "volume_ml": 473,
@@ -165,7 +184,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Juice Khaotic",
         "line": "Juice",
-        "color": "Laranja",
+        "color": "#FF8A1E",  # laranja cítrico
+        "background_image": None,
         "flavor": "Mix de sucos cítricos",
         "caffeine_mg": 160,
         "volume_ml": 473,
@@ -180,7 +200,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Dragon Iced Tea Limão",
         "line": "Dragon Iced Tea",
-        "color": "Amarelo-dourado",
+        "color": "#E7C100",  # amarelo dourado (limão)
+        "background_image": None,
         "flavor": "Chá gelado de limão (sem gás)",
         "caffeine_mg": 115,
         "volume_ml": 473,
@@ -192,7 +213,8 @@ SEED_MONSTERS: list[dict] = [
     {
         "name": "Dragon Iced Tea Pêssego",
         "line": "Dragon Iced Tea",
-        "color": "Âmbar",
+        "color": "#D99A2B",  # âmbar
+        "background_image": None,
         "flavor": "Chá gelado de pêssego (sem gás)",
         "caffeine_mg": 115,
         "volume_ml": 473,
