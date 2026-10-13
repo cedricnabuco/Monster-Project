@@ -186,40 +186,57 @@ export default function RankingPage() {
 
           {rest.length > 0 && (
             <ol className="flex flex-col gap-2">
-              {rest.map((m, index) => (
-                <li key={m.id}>
-                  <Link
-                    to={`/monsters/${m.id}`}
-                    className="card flex items-center gap-3 transition-colors hover:border-monster-accent hover:shadow-neon"
-                  >
-                    <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full border border-monster-border text-lg font-bold text-monster-accent">
-                      {index + 4}
-                    </span>
-                    {m.photo_url ? (
-                      <img
-                        src={m.photo_url}
-                        alt={m.name}
-                        className="h-12 w-12 flex-none rounded-md bg-black/20 object-contain p-1"
-                      />
-                    ) : (
-                      <span
-                        className="h-12 w-12 flex-none rounded-md border border-monster-border"
-                        style={{ backgroundColor: m.color || '#171717' }}
-                        aria-hidden
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{m.name}</p>
-                      <StarRating value={m.review?.stars ?? null} size="sm" />
-                      {m.review?.note && (
-                        <p className="mt-1 truncate text-xs text-monster-muted">
-                          {m.review.note}
-                        </p>
+              {rest.map((m, index) => {
+                // Same data-driven accent as the podium: the can's own hex
+                // colour drives the name + stars, falling back to brand green
+                // when the can has no curated colour.
+                const hasColor = Boolean(m.color)
+                const accent = m.color ?? BRAND_ACCENT
+                return (
+                  <li key={m.id}>
+                    <Link
+                      to={`/monsters/${m.id}`}
+                      className="card flex items-center gap-3 transition-colors hover:border-monster-accent hover:shadow-neon"
+                    >
+                      <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full border border-monster-border text-lg font-bold text-monster-accent">
+                        {index + 4}
+                      </span>
+                      {m.photo_url ? (
+                        <img
+                          src={m.photo_url}
+                          alt={m.name}
+                          className="h-12 w-12 flex-none rounded-md bg-black/20 object-contain p-1"
+                        />
+                      ) : (
+                        <span
+                          className="h-12 w-12 flex-none rounded-md border border-monster-border"
+                          style={{ backgroundColor: m.color || '#171717' }}
+                          aria-hidden
+                        />
                       )}
-                    </div>
-                  </Link>
-                </li>
-              ))}
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="truncate font-semibold"
+                          style={{ color: accent }}
+                        >
+                          {m.name}
+                        </p>
+                        <StarRating
+                          value={m.review?.stars ?? null}
+                          size="sm"
+                          fullStarClassName={hasColor ? 'star-glow-hex' : 'text-monster-accent star-glow'}
+                          fullStarStyle={hasColor ? { color: accent } : undefined}
+                        />
+                        {m.review?.note && (
+                          <p className="mt-1 truncate text-xs text-monster-muted">
+                            {m.review.note}
+                          </p>
+                        )}
+                      </div>
+                    </Link>
+                  </li>
+                )
+              })}
             </ol>
           )}
         </>

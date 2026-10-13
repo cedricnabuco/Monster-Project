@@ -68,15 +68,17 @@
       0 0 10px rgba(57, 255, 20, 0.5);
   }
 
-  /* Dark-halo glow for stars layered over a per-can background photo. The glyph
-     colour comes from the element's own inline style (the can's hex accent);
-     here we add ONLY a dark halo so the stars stay readable over the image
-     without washing the colour toward white. */
+  /* Stars layered over a per-can background photo. The glyph colour comes from
+     the element's own inline style (the can's hex accent). We combine a tight
+     dark halo (readability over the image) with a wider neon glow in the can's
+     own colour via currentColor, so the stars pop in the accent instead of
+     only carrying a black halo. */
   .star-glow-on-photo {
     text-shadow:
-      0 0 3px rgba(0, 0, 0, 1),
+      0 0 2px rgba(0, 0, 0, 1),
       0 1px 3px rgba(0, 0, 0, 1),
-      0 0 6px rgba(0, 0, 0, 0.9);
+      0 0 6px currentColor,
+      0 0 12px color-mix(in srgb, currentColor 60%, transparent);
   }
 
   /* Subtle glow for hex-coloured stars on a neutral card: the halo tracks the
@@ -96,15 +98,17 @@
       0 0 14px rgba(57, 255, 20, 0.35);
   }
 
-  /* Dark-halo title glow for a display name layered over a per-can background
-     photo (the monster name on a podium card). The glyph colour comes from the
-     element's own inline style (the can's hex accent); this helper adds only a
-     dark halo for readability over the image. */
+  /* Display name layered over a per-can background photo (the monster name on a
+     podium card). The glyph colour comes from the element's own inline style
+     (the can's hex accent). We layer a dark halo (readability over the image)
+     with a neon glow in the can's own colour via currentColor, so the name
+     glows in the accent instead of only carrying a black halo. */
   .text-glow-on-photo {
     text-shadow:
       0 0 2px rgba(0, 0, 0, 1),
       0 1px 3px rgba(0, 0, 0, 1),
       0 2px 6px rgba(0, 0, 0, 0.95),
-      0 0 10px rgba(0, 0, 0, 0.8);
+      0 0 8px currentColor,
+      0 0 16px color-mix(in srgb, currentColor 55%, transparent);
   }
 }

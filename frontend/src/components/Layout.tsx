@@ -41,7 +41,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-monster-border bg-monster-bg/90 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-monster-border bg-monster-bg/90 px-4 py-3 backdrop-blur">
         <h1 className="text-lg font-bold tracking-tight">
           <span className="font-display text-xl uppercase tracking-wide text-monster-accent">
             Monster
@@ -60,7 +60,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <main className="flex-1 px-4 py-5 pb-24">{children}</main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-10 mx-auto flex w-full max-w-2xl border-t border-monster-border bg-monster-surface/95 backdrop-blur">
+      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-2xl border-t border-monster-border bg-monster-surface/95 backdrop-blur">
         {NAV.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClasses}>
             <span aria-hidden className="text-lg">
