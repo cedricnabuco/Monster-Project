@@ -1,6 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { getStreaks } from '../api/client'
+import catalogoIcon from '../assets/nav-icons/catalogo.png'
+import rankingIcon from '../assets/nav-icons/ranking.png'
+import diarioIcon from '../assets/nav-icons/diario.png'
+import statsIcon from '../assets/nav-icons/stats.png'
+import fogoStreakIcon from '../assets/nav-icons/fogo-streak.png'
 
 interface NavItem {
   to: string
@@ -9,16 +14,23 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { to: '/', label: 'Catálogo', icon: '🗂️' },
-  { to: '/ranking', label: 'Ranking', icon: '🏆' },
-  { to: '/diary', label: 'Diário', icon: '📓' },
-  { to: '/stats', label: 'Stats', icon: '📊' },
+  { to: '/', label: 'Catálogo', icon: catalogoIcon },
+  { to: '/ranking', label: 'Ranking', icon: rankingIcon },
+  { to: '/diary', label: 'Diário', icon: diarioIcon },
+  { to: '/stats', label: 'Stats', icon: statsIcon },
 ]
 
 function linkClasses({ isActive }: { isActive: boolean }): string {
   return [
-    'flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium transition-colors',
+    'flex flex-1 flex-col items-center justify-center py-2 transition-colors',
     isActive ? 'text-monster-accent' : 'text-monster-muted hover:text-monster-text',
+  ].join(' ')
+}
+
+function iconClasses(isActive: boolean): string {
+  return [
+    'flex items-center justify-center rounded-md p-1 transition-colors',
+    isActive ? 'border border-monster-accent bg-monster-bg' : 'border border-transparent',
   ].join(' ')
 }
 
@@ -53,7 +65,8 @@ export default function Layout({ children }: { children: ReactNode }) {
             className="flex items-center gap-1 text-sm font-semibold text-monster-accent"
             title="Streak atual"
           >
-            🔥 {currentStreak}
+            <img src={fogoStreakIcon} alt="" aria-hidden className="h-6 w-6 object-contain" />
+            {currentStreak}
           </span>
         )}
       </header>
@@ -62,11 +75,23 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-2xl border-t border-monster-border bg-monster-surface/95 backdrop-blur">
         {NAV.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClasses}>
-            <span aria-hidden className="text-lg">
-              {item.icon}
-            </span>
-            {item.label}
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to === '/'}
+            className={linkClasses}
+            aria-label={item.label}
+            title={item.label}
+          >
+            {({ isActive }) => (
+              <span className={iconClasses(isActive)}>
+                <img
+                  src={item.icon}
+                  alt={item.label}
+                  className="h-11 w-11 object-contain"
+                />
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>
