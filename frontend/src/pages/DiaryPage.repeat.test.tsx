@@ -6,16 +6,18 @@ import type { ConsumptionLog, Monster } from '../types'
 vi.mock('../api/client', () => ({
   listMonsters: vi.fn(),
   listLogs: vi.fn(),
+  getRanking: vi.fn(),
   createLog: vi.fn(),
   updateLog: vi.fn(),
   deleteLog: vi.fn(),
 }))
 
-import { createLog, listLogs, listMonsters } from '../api/client'
+import { createLog, getRanking, listLogs, listMonsters } from '../api/client'
 import DiaryPage from './DiaryPage'
 
 const mockListMonsters = vi.mocked(listMonsters)
 const mockListLogs = vi.mocked(listLogs)
+const mockGetRanking = vi.mocked(getRanking)
 const mockCreateLog = vi.mocked(createLog)
 
 const NOW = '2025-05-06T15:00:00.000Z'
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(NOW))
   mockListMonsters.mockResolvedValue([sourceMonster])
   mockListLogs.mockResolvedValue([sourceLog])
+  mockGetRanking.mockResolvedValue([sourceMonster])
 })
 
 afterEach(() => {

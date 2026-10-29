@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   createLog,
   deleteLog,
+  getRanking,
   listLogs,
   listMonsters,
   updateLog,
@@ -44,9 +45,54 @@ function formatTime(iso: string): string {
   })
 }
 
+// Ícones inline (herdam a cor via `currentColor`) para as ações de cada registro.
+const iconProps = {
+  width: 16,
+  height: 16,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+  focusable: false,
+}
+
+function RestartIcon({ className }: { className?: string }) {
+  return (
+    <svg {...iconProps} className={className}>
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+    </svg>
+  )
+}
+
+function PencilIcon({ className }: { className?: string }) {
+  return (
+    <svg {...iconProps} className={className}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  )
+}
+
+function TrashIcon({ className }: { className?: string }) {
+  return (
+    <svg {...iconProps} className={className}>
+      <path d="M3 6h18" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+    </svg>
+  )
+}
+
 export default function DiaryPage() {
   const [monsters, setMonsters] = useState<Monster[]>([])
   const [logs, setLogs] = useState<ConsumptionLog[]>([])
+  const [ranking, setRanking] = useState<Monster[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -81,6 +127,21 @@ export default function DiaryPage() {
     return map
   }, [monsters])
 
+  // Cor (hex) de cada lata, para colorir o título do registro.
+  const monsterColor = useMemo(() => {
+    const map = new Map<number, string | null>()
+    monsters.forEach((m) => map.set(m.id, m.color))
+    return map
+  }, [monsters])
+
+  // Posição de cada lata no ranking (1 = top 1). A ordem vem de getRanking()
+  // (experimentadas, por estrelas desc; não avaliadas ficam de fora).
+  const rankByMonster = useMemo(() => {
+    const map = new Map<number, number>()
+    ranking.forEach((m, i) => map.set(m.id, i + 1))
+    return map
+  }, [ranking])
+
   // Each monster's default can volume, for computing a log's effective volume.
   const monsterVolume = useMemo(() => {
     const map = new Map<number, number | null>()
@@ -92,9 +153,14 @@ export default function DiaryPage() {
     setLoading(true)
     setError(null)
     try {
-      const [ms, ls] = await Promise.all([listMonsters(), listLogs()])
+      const [ms, ls, rk] = await Promise.all([
+        listMonsters(),
+        listLogs(),
+        getRanking(),
+      ])
       setMonsters(ms)
       setLogs(ls)
+      setRanking(rk)
       if (ms.length > 0 && monsterId === '') setMonsterId(ms[0].id)
     } catch (err) {
       console.error('Falha ao carregar o diário:', err)
@@ -302,10 +368,24 @@ export default function DiaryPage() {
         <div className="flex flex-col gap-4">
           {grouped.map(([day, items]) => (
             <div key={day} className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold capitalize text-monster-accent">
+              <h3
+                className="text-sm font-semibold capitalize text-monster-accent"
+                style={{
+                  // Cor da lata só quando TODOS os registros do dia são da mesma
+                  // lata com cor definida; dias com cores diferentes (ou sem cor)
+                  // mantêm o accent padrão.
+                  color: (() => {
+                    const colors = items.map((l) => monsterColor.get(l.monster_id) ?? null)
+                    const [first] = colors
+                    return first != null && colors.every((c) => c === first)
+                      ? first
+                      : undefined
+                  })(),
+                }}
+              >
                 {formatDay(day)}
               </h3>
-              {items.map((log, index) =>
+              {items.map((log) =>
                 editingId === log.id ? (
                   <form
                     key={log.id}
@@ -362,11 +442,24 @@ export default function DiaryPage() {
                 ) : (
                   <div key={log.id} className="card flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex-none text-sm font-bold text-monster-accent">
-                        {index + 1}
-                      </span>
+                      {(() => {
+                        // Posição da lata no ranking (#1 = top 1). Latas ainda não
+                        // avaliadas ficam fora do ranking e não exibem posição.
+                        const rank = rankByMonster.get(log.monster_id)
+                        return rank != null ? (
+                          <span
+                            className="flex-none text-sm font-bold text-monster-accent"
+                            title={`#${rank} no ranking`}
+                          >
+                            #{rank}
+                          </span>
+                        ) : null
+                      })()}
                       <div className="min-w-0">
-                        <p className="font-medium">
+                        <p
+                          className="font-medium"
+                          style={{ color: monsterColor.get(log.monster_id) ?? undefined }}
+                        >
                           {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
                         </p>
                         {log.situation && (
@@ -374,43 +467,48 @@ export default function DiaryPage() {
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-none items-center gap-2">
-                      {(() => {
-                        // Effective volume: the log override wins, otherwise the
-                        // monster's default can volume.
-                        const effective = log.volume_ml ?? monsterVolume.get(log.monster_id) ?? null
-                        return effective != null ? (
-                          <span className="text-sm text-monster-muted">{effective} mL</span>
-                        ) : null
-                      })()}
-                      <span className="text-sm text-monster-muted">
-                        {formatTime(log.consumed_at)}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-ghost px-2 py-1 text-xs"
-                        aria-label="Tomar de novo"
-                        disabled={repeatingId === log.id}
-                        onClick={() => void handleRepeat(log)}
-                      >
-                        {repeatingId === log.id ? 'Registrando…' : 'Tomei de novo'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost px-2 py-1 text-xs"
-                        aria-label="Editar consumo"
-                        onClick={() => startEdit(log)}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost px-2 py-1 text-xs text-red-400 hover:text-red-300"
-                        aria-label="Apagar consumo"
-                        onClick={() => setDeletingId(log.id)}
-                      >
-                        Apagar
-                      </button>
+                    <div className="flex flex-none flex-col items-end gap-2">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          className="rounded-full border border-monster-border p-2 text-monster-muted hover:border-monster-accent hover:text-monster-accent"
+                          aria-label="Tomar de novo"
+                          title="Tomei de novo"
+                          disabled={repeatingId === log.id}
+                          onClick={() => void handleRepeat(log)}
+                        >
+                          <RestartIcon
+                            className={repeatingId === log.id ? 'animate-spin' : undefined}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-full border border-monster-border p-2 text-monster-muted hover:border-monster-accent hover:text-monster-accent"
+                          aria-label="Editar consumo"
+                          title="Editar"
+                          onClick={() => startEdit(log)}
+                        >
+                          <PencilIcon />
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-full border border-red-400/60 p-2 text-red-400 hover:border-red-300 hover:text-red-300"
+                          aria-label="Apagar consumo"
+                          title="Apagar"
+                          onClick={() => setDeletingId(log.id)}
+                        >
+                          <TrashIcon />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-monster-muted">
+                        {(() => {
+                          // Effective volume: the log override wins, otherwise the
+                          // monster's default can volume.
+                          const effective = log.volume_ml ?? monsterVolume.get(log.monster_id) ?? null
+                          return effective != null ? <span>{effective} mL</span> : null
+                        })()}
+                        <span>{formatTime(log.consumed_at)}</span>
+                      </div>
                     </div>
                   </div>
                 ),
