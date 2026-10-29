@@ -7,8 +7,10 @@ import {
   updateLog,
 } from '../api/client'
 import ConfirmDialog from '../components/ConfirmDialog'
+import MonsterSelect from '../components/MonsterSelect'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import type { ConsumptionLog, ConsumptionLogUpdate, Monster } from '../types'
+import { sortMonstersByRecent } from '../utils/diaryMonsterOrder'
 
 function toLocalInputValue(date: Date): string {
   const offset = date.getTimezoneOffset()
@@ -63,6 +65,15 @@ export default function DiaryPage() {
   const [editError, setEditError] = useState<string | null>(null)
   const [savingEdit, setSavingEdit] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  // Log sendo recriado via "Tomei de novo" (evita duplo clique).
+  const [repeatingId, setRepeatingId] = useState<number | null>(null)
+
+  // Monsters ordenados por consumo mais recente primeiro (sem log ao final em
+  // ordem alfabética do backend). Reusado nos seletores de criação e edição.
+  const orderedMonsters = useMemo(
+    () => sortMonstersByRecent(monsters, logs),
+    [monsters, logs],
+  )
 
   const monsterName = useMemo(() => {
     const map = new Map<number, string>()
@@ -191,6 +202,26 @@ export default function DiaryPage() {
     }
   }
 
+  // "Tomei de novo": cria um novo log reusando monster/situação/volume do
+  // registro-fonte, com consumed_at = agora (mesmo formato ISO do handleSubmit).
+  async function handleRepeat(log: ConsumptionLog) {
+    setRepeatingId(log.id)
+    try {
+      const created = await createLog({
+        monster_id: log.monster_id,
+        situation: log.situation,
+        volume_ml: log.volume_ml,
+        consumed_at: new Date().toISOString(),
+      })
+      setLogs((prev) => [created, ...prev])
+    } catch (err) {
+      console.error('Falha ao registrar o consumo:', err)
+      setError('Não foi possível registrar o consumo.')
+    } finally {
+      setRepeatingId(null)
+    }
+  }
+
   const grouped = useMemo(() => {
     const groups: Record<string, ConsumptionLog[]> = {}
     for (const log of logs) {
@@ -207,22 +238,13 @@ export default function DiaryPage() {
       <form onSubmit={handleSubmit} className="card flex flex-col gap-3">
         <div>
           <label className="label" htmlFor="monster">Qual Monster?</label>
-          <select
+          <MonsterSelect
             id="monster"
-            className="input"
+            monsters={orderedMonsters}
             value={monsterId}
-            onChange={(e) => setMonsterId(e.target.value ? Number(e.target.value) : '')}
-            required
-          >
-            <option value="" disabled>
-              Selecione…
-            </option>
-            {monsters.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+            onChange={(id) => setMonsterId(id)}
+            aria-label="Qual Monster?"
+          />
         </div>
         <div>
           <label className="label" htmlFor="situation">Situação</label>
@@ -292,22 +314,12 @@ export default function DiaryPage() {
                   >
                     <div>
                       <label className="label">Qual Monster?</label>
-                      <select
-                        className="input"
+                      <MonsterSelect
+                        monsters={orderedMonsters}
                         value={editMonsterId}
-                        onChange={(e) =>
-                          setEditMonsterId(e.target.value ? Number(e.target.value) : '')
-                        }
-                      >
-                        <option value="" disabled>
-                          Selecione…
-                        </option>
-                        {monsters.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(id) => setEditMonsterId(id)}
+                        aria-label="Qual Monster?"
+                      />
                     </div>
                     <div>
                       <label className="label">Situação</label>
@@ -374,6 +386,15 @@ export default function DiaryPage() {
                       <span className="text-sm text-monster-muted">
                         {formatTime(log.consumed_at)}
                       </span>
+                      <button
+                        type="button"
+                        className="btn-ghost px-2 py-1 text-xs"
+                        aria-label="Tomar de novo"
+                        disabled={repeatingId === log.id}
+                        onClick={() => void handleRepeat(log)}
+                      >
+                        {repeatingId === log.id ? 'Registrando…' : 'Tomei de novo'}
+                      </button>
                       <button
                         type="button"
                         className="btn-ghost px-2 py-1 text-xs"
