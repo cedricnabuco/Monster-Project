@@ -2,9 +2,36 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
+
+
+def _to_utc_iso(value: datetime) -> str:
+    """Serialize a datetime as a UTC-aware ISO-8601 string.
+
+    Instants are stored in UTC (``models._utcnow`` is tz-aware UTC and the
+    columns are ``DateTime(timezone=True)``), but SQLite drops tzinfo on read,
+    so values arriving here are frequently *naive*. We treat a naive datetime
+    as UTC and render the offset explicitly, so the frontend's ``new Date(...)``
+    parses the correct instant instead of reinterpreting a bare string as local
+    time (the "+3h ahead" diary bug).
+    """
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    else:
+        value = value.astimezone(timezone.utc)
+    return value.isoformat()
+
+
+# Shared datetime type for every response field: emits a UTC-aware ISO string
+# (``...+00:00``) in JSON output. ``when_used="json"`` keeps Python-side
+# ``model_dump()`` returning real ``datetime`` objects for internal callers.
+UtcDatetime = Annotated[
+    datetime,
+    PlainSerializer(_to_utc_iso, return_type=str, when_used="json"),
+]
 
 # ``color`` is normalized to a full 6-digit hex string (``#RRGGBB``) or null.
 # This resolves the DevPlan.md "color ambíguo" backlog item: the seed used to
@@ -77,14 +104,14 @@ class ReviewOut(BaseModel):
     tried: bool
     stars: int | None
     note: str | None
-    updated_at: datetime
+    updated_at: UtcDatetime
 
 
 class MonsterOut(MonsterBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    created_at: datetime
+    created_at: UtcDatetime
     review: ReviewOut | None = None
 
 
@@ -115,10 +142,10 @@ class ConsumptionLogOut(BaseModel):
 
     id: int
     monster_id: int
-    consumed_at: datetime
+    consumed_at: UtcDatetime
     situation: str | None
     volume_ml: int | None
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 # ──────────────────────────── Stats ────────────────────────────
@@ -213,7 +240,7 @@ class PeriodHighlights(BaseModel):
 class ExportBundle(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    exported_at: datetime
+    exported_at: UtcDatetime
     monsters: list[MonsterOut]
     reviews: list[ReviewOut]
     logs: list[ConsumptionLogOut]

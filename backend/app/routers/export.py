@@ -26,7 +26,19 @@ def export_json(db: Session = Depends(get_db)) -> schemas.ExportBundle:
 
 
 def _isoformat(value: datetime | None) -> str:
-    return value.isoformat() if value is not None else ""
+    """Render a datetime as a UTC-aware ISO string for the CSV export.
+
+    Mirrors the Pydantic serialization fix: SQLite drops tzinfo on read, so a
+    naive value is treated as UTC (it is stored in UTC) and rendered with an
+    explicit offset, keeping CSV timestamps consistent with the JSON/API fields.
+    """
+    if value is None:
+        return ""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    else:
+        value = value.astimezone(timezone.utc)
+    return value.isoformat()
 
 
 def _build_csv(db: Session) -> str:
