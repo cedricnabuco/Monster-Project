@@ -101,6 +101,107 @@ Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
 ## 📦 Lotes de implementação (linha do tempo)
 
+### Lote 8 — Onda 2 do plano: catálogo mais rico (filtros, ordenação e "não experimentado")
+
+Segunda onda do [PLANO.md](./docs/PLANO.md) (Tasks 4, 5 e 6), toda **client-side** —
+`/monsters` já traz todas as latas com o `review` embutido.
+
+- **Filtros e busca no catálogo (Task 4)** — barra de filtros acima da grade com busca
+  textual (case-insensitive, casa nome, linha e sabor), seletor de linha pelas linhas
+  existentes, faixa de cafeína (mín./máx.) e nota mínima (`review.stars >= N`). Todos os
+  critérios combinam com AND. A lógica vive no util puro e testado `catalogFilter.ts`
+  (`filterMonsters`, `distinctLines`); o estado dos filtros fica no `CatalogPage`. Quando
+  nada casa, reusa o `EmptyState` do `StateViews`. (O filtro por cor existiu nesta onda,
+  mas foi removido depois — ver o refino abaixo.)
+- **Ordenação e agrupamento (Task 5)** — sobre o conjunto já filtrado, seletor de ordenação
+  por nota, nome, cafeína e "mais consumido" (derivado da contagem de logs) e um toggle para
+  agrupar por linha, com cabeçalhos de grupo na grade. Lógica no util puro `catalogSort.ts`
+  (`sortMonsters`, `groupByLine`, `countLogsByMonster`), com desempate estável e nulos por
+  último. Os logs são carregados junto do catálogo; a falha deles não bloqueia a página.
+- **Estado "não experimentado" visível (Task 6)** — o `MonsterCard` passa a exibir um badge
+  "Não experimentado" (com `aria-label`/`title`) quando `review.tried` é falso ou ausente,
+  mantendo o ponto verde de "experimentado" quando verdadeiro. Um filtro opcional "só não
+  experimentados" encaixa nos critérios da Task 4 (AND).
+- **Escopo e verificação** — mudanças limitadas a `frontend/src` (backend intocado), sem
+  novas dependências. Verificação no `frontend/`: `npm run test` (70 passando, 9 suites),
+  `npm run lint` (0 erros; 2 warnings pré-existentes do baseline em `DiaryPage.tsx`) e
+  `npm run build` (ok).
+- **Refino (follow-up): filtros em painel recolhível** — a mudança é só de apresentação (não
+  altera o que é filtrado): o catálogo mostra inicialmente apenas uma barra de busca discreta
+  que abre um painel ancorado logo abaixo com os demais controles (linha, cafeína mín./máx.,
+  nota mínima e "só não experimentados"). O painel fecha ao clicar fora e no Escape, com
+  `aria-expanded`/`aria-controls` no disclosure. A barra de busca continua sempre visível e
+  digitar filtra como antes. Mudança isolada em `CatalogFilterBar.tsx` (espelha o padrão do
+  `MonsterSelect`), com testes novos em `CatalogFilterBar.test.tsx`; lógica de
+  `catalogFilter.ts`/`catalogSort.ts` intocada.
+- **Refino (follow-up): abertura por chevron + remoção do filtro de cor** — o painel deixou de
+  abrir ao focar/clicar na barra de busca (no celular, focar a barra abria o teclado e o painel
+  ao mesmo tempo, o que não se queria). Agora há um botão chevron explícito ao lado da barra: ele
+  é o disclosure (carrega `aria-expanded`/`aria-controls`, gira 180° quando aberto) e alterna o
+  painel; digitar na barra continua filtrando ao vivo sem abrir nada, e o Escape devolve o foco ao
+  botão. O filtro por cor foi removido por completo (swatches no `CatalogFilterBar` e o helper
+  `distinctColors` em `catalogFilter.ts`); os filtros restantes são busca textual, linha, faixa de
+  cafeína, nota mínima e "só não experimentados". O ícone chevron segue a convenção de SVG inline
+  do `DiaryPage`. Sem mudanças de dependências, sort/agrupamento ou backend.
+- **Latas internacionais no catálogo (Task 7)** — o seed (`backend/app/seed.py`) ganhou **12
+  latas internacionais** (`country != "Brasil"`), em algumas famílias: Ultra (Paradise,
+  Sunrise, Rosá, Gold, Blue, Peachy Keen US), Juice/Juiced (Aussie Style Lemonade, Monarch),
+  Rehab (Tea + Lemonade), Java (Mean Bean) e Original (Mega Monster, Lo-Carb). As entradas
+  brasileiras ficaram intocadas e sabores que já existiam no seed BR (ex.: Pipeline/Pacific
+  Punch, Ultra Fiesta/Watermelon/Violet) foram pulados. A nutrição deste lote é **aproximada e
+  varia por região/lote** (fontes: sites regionais Monster Energy, Caffeine Informer, Barista
+  Life) — anotado nos comentários do seed; o volume também muda por mercado (US ≈ 473 ml,
+  Europa 500 ml, Mega ≈ 710 ml). Toda nova lata tem cor hex `#RRGGBB` válida e país preenchido;
+  as **fotos/artes serão curadas depois** (`background_image = None`, `photo_url` já apontando
+  para `/images/monsters/<slug>/can.webp`). O `seed()` continua **idempotente** (chaveado por
+  `name`): a 1ª execução insere 28 e a 2ª insere 0. Novo módulo de testes
+  `backend/tests/test_seed.py` cobre idempotência, cor hex + país e presença de internacionais.
+  Sem mudança de schema/migração (todos os campos já existiam). (Task 7 marcada como concluída
+  no [PLANO.md](./docs/PLANO.md).)
+- **Toggle "modo internacional" no catálogo** — um único botão no topo do catálogo alterna, em
+  modo toggle, entre o modo **normal** (padrão: só latas **nacionais**, `country === "Brasil"`) e
+  o **modo internacional** (só **internacionais**, `country !== "Brasil"`, incluindo `country`
+  nulo). Busca, ordenação e agrupamento continuam operando **dentro** do modo selecionado. A
+  lógica entrou no util puro `catalogFilter.ts` via o novo campo `mode` em `CatalogFilterCriteria`
+  (combina com os demais critérios por **AND**; ausente = no-op), com testes de unidade; a página
+  semeia `mode: 'national'` como estado inicial em memória. O botão usa o estilo `btn-ghost`
+  existente com borda de acento quando ativo e `aria-pressed` para acessibilidade. Sem novas
+  dependências e sem mudanças no backend/seed.
+
+### Lote 9 — Onda 3 do plano: novo fluxo de registrar no diário (modal + atalhos)
+
+Terceira onda do [PLANO.md](./docs/PLANO.md) (Tasks 8, 9 e 10), toda **front-end** —
+`POST /logs` e o shape do payload ficaram intocados.
+
+- **Desenho do fluxo (Task 8)** — decisões de UX fechadas e registradas no `PLANO.md`
+  (substituindo o antigo `[REFINAR]`): o formulário de registro deixa de ficar fixo no
+  topo e passa a abrir por um botão **"Registrar consumo"** numa modal flutuante, com
+  atalhos de 1 toque para as latas mais consumidas.
+- **Modal de registro + formulário migrado (Task 9)** — novo componente reutilizável
+  `Modal.tsx` (overlay `fixed inset-0` com `backdrop-blur` + escurecido, painel
+  centralizado, fecha ao clicar fora e no Escape, foco inicial no painel,
+  `role="dialog" aria-modal`), espelhando o padrão do `ConfirmDialog`. O formulário de
+  criação (lata, situação, volume, quando) foi extraído para `LogEntryForm.tsx`,
+  mantendo o payload e o reset pós-submit; o helper `toLocalInputValue` virou export
+  reusado pela edição inline. Editar/apagar inline e o "Tomei de novo" por registro
+  ficaram intactos.
+- **Atalhos das 3 mais consumidas (Task 10)** — no topo da modal, atalhos de 1 toque
+  com bolinha de cor + nome para as **3 latas mais consumidas nos últimos 30 dias**
+  (janela por dia local), completando com as mais consumidas de todo o histórico quando
+  o período tem menos de 3 (dedup; desempate estável). Um toque faz `POST /logs` cru
+  (`situation: null`, `volume_ml: null`, `consumed_at: agora`), espera o `201`, insere o
+  log no topo e fecha a modal; durante o POST o atalho clicado mostra um spinner e fica
+  desabilitado. Lógica no util puro e testado `diaryMonsterOrder.ts`
+  (`topMonstersForQuickLog`, `consumptionCountInWindow`).
+- **Correção (follow-up): trava de scroll** — enquanto a modal está aberta o scroll da
+  página de fundo fica travado (`document.body.style.overflow = 'hidden'`, restaurado no
+  cleanup), evitando que o fundo role por trás do overlay.
+- **Escopo e verificação** — mudanças limitadas a `frontend/src` (backend intocado), sem
+  novas dependências. Verificação no `frontend/`: `npm run build` (ok) e `npx vitest --run`
+  (90 passando, 12 suites), incluindo testes novos para `topMonstersForQuickLog` e o
+  atalho de 1 toque na UI (`DiaryPage.quicklog.test.tsx`). (Tasks 9 e 10 marcadas como
+  concluídas no [PLANO.md](./docs/PLANO.md); Task 8 marcada como feita.)
+
 ### Lote 7 — Onda 1 do plano: seleção com cor + registro rápido no diário (28/10/2026)
 
 Primeira onda do [PLANO.md](./docs/PLANO.md). A Task 1 (editar lata pela UI do catálogo)

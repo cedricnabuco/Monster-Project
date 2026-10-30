@@ -132,15 +132,16 @@ já carregados (mais recente primeiro), demais em seguida.
 
 _Navegação e descoberta._
 
-### - [ ] Task 4 — Filtros e busca no catálogo
-**Objetivo:** filtrar/buscar por cor, linha, cafeína e nota. **FRONT** (cliente, já que
+### - [x] Task 4 — Filtros e busca no catálogo
+**Objetivo:** filtrar/buscar por nome, linha, cafeína e nota. **FRONT** (cliente, já que
 `/monsters` traz tudo).
 **Guidance:** busca textual + filtros combinados com AND; reutilizar `StateViews` para
-o estado vazio.
+o estado vazio. (O filtro por cor foi descartado por decisão do usuário; o painel de
+filtros abre por um botão chevron ao lado da barra de busca.)
 **Testes:** util de filtragem combinada.
 **Demo:** filtrar "linha Ultra + nota ≥ 5" e ver a lista encolher corretamente.
 
-### - [ ] Task 5 — 💡 Ordenação e agrupamento do catálogo
+### - [x] Task 5 — 💡 Ordenação e agrupamento do catálogo
 **Objetivo:** alternar ordenação (nota, nome, cafeína, mais consumido) e agrupar por
 linha. **FRONT**.
 **Guidance:** opera sobre o conjunto já filtrado da Task 4; "mais consumido" deriva da
@@ -148,14 +149,14 @@ contagem de logs.
 **Testes:** util de ordenação por cada chave e de agrupamento por linha.
 **Demo:** ordenar por "mais consumido" e agrupar por linha, com cabeçalhos de grupo.
 
-### - [ ] Task 6 — 💡 Estado "não experimentado" visível
+### - [x] Task 6 — 💡 Estado "não experimentado" visível
 **Objetivo:** destacar no catálogo o que ainda falta provar. **FRONT**.
 **Guidance:** badge/realce quando `review.tried` for falso/ausente; filtro opcional
 "só não experimentados" (encaixa na Task 4); gancho conceitual para Wishlist/Metas.
 **Testes:** componente do card mostra/oculta o badge conforme o estado.
 **Demo:** latas não experimentadas destacadas e isoláveis por um filtro.
 
-### - [ ] Task 7 — Popular o catálogo com latas internacionais
+### - [x] Task 7 — Popular o catálogo com latas internacionais
 **Objetivo:** ampliar o seed/catálogo com sabores de outros países. **BACK** (seed).
 **Guidance:** estender `seed.py` com entradas internacionais (nome, linha, país, cor
 hex, nutrição, volume); garantir **idempotência** (não duplicar ao rodar de novo).
@@ -166,40 +167,89 @@ hex, nutrição, volume); garantir **idempotência** (não duplicar ao rodar de 
 
 ## 🌊 Onda 3 — Novo fluxo de cadastrar no diário
 
-_O item que precisa de refinamento._
+_O item que precisava de refinamento — agora com as decisões de UX fechadas._
 
-### - [ ] Task 8 — [REFINAR] UX do novo fluxo de registro no diário
-**Objetivo:** decidir o novo fluxo **antes de codar**. Sem código.
-**Perguntas em aberto:**
-- Passo único vs. multi-etapa (lata → situação/volume → confirmar)?
-- Seleção da lata: busca com bolinhas de cor (Task 2) vs. grade de cards vs. "recentes"
-  em destaque?
-- Situação: texto livre (hoje) vs. chips/sugestões rápidas? (conversa com as Tags da
-  Onda 8)
-- Volume: manter opcional com default da lata; oferecer presets (lata inteira / meia)?
-- "Quando": default "agora" com atalho para editar; esconder o datetime por padrão?
-- Onde o formulário vive: topo fixo (hoje) vs. botão flutuante que abre folha/modal?
-**Entregável:** mini-wireframe textual + decisões fechadas.
-**Demo:** documento de decisão do fluxo revisado e aprovado.
+### - [x] Task 8 — Desenho do novo fluxo (decisões de UX fechadas)
+**Objetivo:** fechar o fluxo **antes de codar**. Sem código de app (só este desenho no
+plano). Substitui o antigo `[REFINAR]` de perguntas em aberto.
 
-### - [ ] Task 9 — Implementar o novo fluxo (estrutura e seleção)
-**Objetivo:** construir a primeira fatia do fluxo decidido na Task 8, sem quebrar o
-registro atual. **FRONT**.
-**Guidance:** isolar o formulário de registro num componente próprio (ex.:
-`LogEntryForm`), mantendo `POST /logs`; implementar a etapa de seleção conforme o
-refino.
-**Testes:** componente (seleção obrigatória; submit chama a API com payload correto).
-**Demo:** registrar um consumo pelo novo formulário, com os logs ainda agrupados por
-dia.
+**Decisões fechadas:**
+- **Gatilho:** botão **"Registrar consumo"** na `DiaryPage`. O formulário deixa de ficar
+  fixo no topo.
+- **Modal flutuante:** centralizada na tela, com o **fundo embaçado/escurecido** (overlay
+  com `backdrop-blur` + escurecido). **Clicar fora cancela e fecha**; fecha também no
+  **Escape**. Espelha o padrão do `ConfirmDialog` (overlay, foco inicial no painel,
+  `role="dialog" aria-modal`).
+- **Atalhos de 1 toque (topo da modal):** as **3 latas mais consumidas nos últimos 30
+  dias** (janela por dia local). Se houver menos de 3 no período, **completa com as mais
+  consumidas de todo o histórico** (sempre tenta mostrar 3; dedup; desempate estável).
+  Cada atalho mostra a bolinha de cor (`ColorDot`) + nome.
+- **Ação do atalho (1 toque):** cadastra **lata + "agora"**, com `situation: null` e
+  `volume_ml: null` (o volume padrão da lata é resolvido na exibição). Registro cru e
+  instantâneo.
+- **Comportamento no clique do atalho:** a modal **espera a resposta da API** e só fecha
+  após o `201`. Durante o POST, o atalho clicado mostra um **spinner (bolinha girando)** e
+  fica **desabilitado** (evita duplo clique). Erro segue o padrão da página.
+- **Formulário completo (abaixo dos atalhos):** os mesmos campos de hoje (`MonsterSelect`,
+  situação, volume, "quando" com default "agora") + botão **Confirmar** no fim.
+- **O que NÃO muda:** `POST /logs` e o shape do payload; editar/apagar inline; "Tomei de
+  novo" por registro na lista.
 
-### - [ ] Task 10 — Completar o novo fluxo (situação/volume/quando + atalhos)
-**Objetivo:** finalizar os demais passos/atalhos do refino (presets de volume, "agora"
-com edição opcional, chips de situação se decidido). **FRONT**.
-**Guidance:** construir sobre a Task 9; preservar editar/apagar inline; manter o
-"Registro rápido" (Task 3) coerente com o novo componente.
-**Testes:** presets de volume aplicam o valor correto; "agora" preenche o horário
-atual.
-**Demo:** fluxo completo ponta a ponta, com atalhos e edição/exclusão intactas.
+**Mini-wireframe (textual):**
+```
+[ Diário ]                              ( Registrar consumo )  ← botão abre a modal
+
+┌───────────────── modal (fundo embaçado, clicar fora fecha) ─────────────────┐
+│  Registrar consumo                                               [ × ]       │
+│  Mais consumidas (últimos 30 dias) — 1 toque registra agora:                 │
+│   [● Mango Loco]   [● Ultra Paradise]   [● Zero Sugar]        ← spinner no    │
+│                                                                 item clicado  │
+│  ──────────────────────────────────────────────────────────                 │
+│  Qual Monster?   [ MonsterSelect ▾ ]                                         │
+│  Situação        [ ....................... ]                                 │
+│  Volume (mL)     [ ....... ]                                                 │
+│  Quando          [ datetime-local = agora ]                                  │
+│                                                   ( Confirmar )              │
+└──────────────────────────────────────────────────────────────────────────── ┘
+```
+**Demo:** abrir este `PLANO.md` e ver a Onda 3 com o fluxo decidido (gatilho, modal com
+blur, 3 atalhos 30d com fallback pro histórico, ação de 1 toque com spinner, confirmar,
+cancelar ao clicar fora/Escape).
+
+### - [ ] Task 9 — Modal de registro + formulário migrado (estrutura)
+**Objetivo:** criar o componente de modal flutuante e mover o formulário de registro
+atual pra dentro dele, sem quebrar o registro. **FRONT**.
+**Guidance:** criar um componente de modal reutilizável (ex.: `Modal`) espelhando o
+`ConfirmDialog` — overlay `fixed inset-0` com fundo embaçado (`backdrop-blur` +
+escurecido), painel centralizado, fecha ao clicar fora e no Escape, foco inicial dentro
+do painel, `role="dialog" aria-modal`. Adicionar o botão "Registrar consumo" na
+`DiaryPage`; extrair o `<form>` de criação para um componente próprio (ex.:
+`LogEntryForm`) renderizado dentro da modal, mantendo `createLog`/`POST /logs` e o reset
+dos campos. A edição inline continua usando os mesmos campos, fora da modal. Não quebrar
+os testes existentes de `DiaryPage`.
+**Testes:** a modal abre pelo botão e fecha ao clicar fora/Escape; submeter o formulário
+dentro da modal chama a API com o payload correto e insere o log no topo.
+**Demo:** clicar "Registrar consumo", ver a modal com fundo embaçado, registrar um
+consumo pelo formulário completo e ver o novo log no topo do dia; clicar fora fecha sem
+registrar.
+
+### - [ ] Task 10 — Atalhos das 3 mais consumidas (últimos 30 dias)
+**Objetivo:** adicionar, no topo da modal, os atalhos de 1 toque para as 3 latas mais
+frequentes. **FRONT**.
+**Guidance:** criar uma função pura (em `diaryMonsterOrder.ts` ou util novo) que recebe
+`logs` + `monsters` e retorna as top-3 por contagem nos últimos 30 dias (janela por dia
+local), completando com as mais consumidas de todo o histórico quando houver menos de 3
+(sempre tenta 3; dedup; desempate estável). Renderizar os atalhos com `ColorDot` + nome.
+No clique: `POST /logs` com `{ monster_id, situation: null, volume_ml: null, consumed_at:
+agora ISO }`, aguardar o `201`, inserir o log no topo e **fechar a modal**; durante a
+espera, mostrar um spinner no atalho clicado e desabilitá-lo. Erro segue o padrão da
+página.
+**Testes:** a função de top-3 (contagem na janela de 30d, fallback pro histórico, dedup,
+caso com menos de 3 disponíveis); o clique no atalho monta o payload cru correto e fecha
+a modal após sucesso; o spinner aparece durante o POST.
+**Demo:** abrir a modal, ver as 3 latas mais consumidas no último mês, clicar numa delas,
+ver a bolinha de carregando, a modal fechar e o novo registro aparecer no topo com
+"agora".
 
 ---
 
