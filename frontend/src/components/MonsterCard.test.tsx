@@ -102,6 +102,28 @@ describe('MonsterCard', () => {
     expect(queryByLabelText('Experimentado')).toBeNull()
   })
 
+  // (c') badge "Não experimentado" aparece quando tried é falso/ausente
+  it('mostra o badge "Não experimentado" quando review é null', () => {
+    const monster = makeMonster({ review: null })
+    const { queryByLabelText } = renderCard(monster)
+
+    expect(queryByLabelText('Não experimentado')).not.toBeNull()
+  })
+
+  it('mostra o badge "Não experimentado" quando review.tried é false', () => {
+    const monster = makeMonster({ review: makeReview({ tried: false }) })
+    const { queryByLabelText } = renderCard(monster)
+
+    expect(queryByLabelText('Não experimentado')).not.toBeNull()
+  })
+
+  it('oculta o badge "Não experimentado" quando review.tried é true', () => {
+    const monster = makeMonster({ review: makeReview({ tried: true }) })
+    const { queryByLabelText } = renderCard(monster)
+
+    expect(queryByLabelText('Não experimentado')).toBeNull()
+  })
+
   // (d) link aponta para /monsters/:id
   it('o link aponta para /monsters/:id', () => {
     const monster = makeMonster({ id: 42, name: 'Com Link' })

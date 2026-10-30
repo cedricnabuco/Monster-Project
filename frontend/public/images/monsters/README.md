@@ -45,7 +45,7 @@ Exemplos:
 2. No seed (`backend/app/seed.py`), defina na lata:
    - `photo_url="/images/monsters/<slug>/can.webp"`;
    - `background_image="/images/monsters/<slug>/bg.jpg"` (ou `None` se não houver);
-   - `color="#RRGGBB"` (sempre HEX de 6 dígitos — ver DevPlan "color ambíguo").
+   - `color="#RRGGBB"` (sempre HEX de 6 dígitos — ver Backlog "color ambíguo").
 3. Rode a migração/reseed para refletir no banco. O seed **não** atualiza latas
    que já existem (checa por `name`), então para uma lata já no banco é preciso
    um `UPDATE` direto (faça backup do `monster.db` antes).
