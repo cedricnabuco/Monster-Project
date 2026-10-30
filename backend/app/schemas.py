@@ -136,6 +136,8 @@ class StatsSummary(BaseModel):
 class ConsumptionByMonster(BaseModel):
     monster_id: int
     monster_name: str
+    # Per-can hex color (``#RRGGBB``) or null, so the frontend can tint bars.
+    color: str | None
     count: int
 
 
@@ -157,6 +159,54 @@ class ConsumptionByWeek(BaseModel):
 class StreakInfo(BaseModel):
     current_streak: int
     best_streak: int
+
+
+class HeatmapCell(BaseModel):
+    day: date
+    count: int
+
+
+# ──────────────────── Period highlights (Onda 4) ────────────────────
+class MonsterRef(BaseModel):
+    """A lightweight reference to a monster used inside highlights."""
+
+    id: int
+    name: str
+    color: str | None
+
+
+class FavoriteHighlight(MonsterRef):
+    count: int
+
+
+class TopDayHighlight(BaseModel):
+    day: date
+    count: int
+
+
+class PeriodHighlights(BaseModel):
+    """Narrative highlights for the selected period.
+
+    Always present: ``total_count`` (cans in the period), ``favorite`` (most
+    consumed in the period, null when the period is empty) and ``caffeine_mg``
+    (caffeine in the period). The remaining fields are conditional and come as
+    empty lists / null when they don't apply:
+
+    - ``top_day``: the local day with the most consumptions (null if empty).
+    - ``rare``: cans consumed in the period that rank among the 5 least-consumed
+      of all time (only cans with ≥1 log).
+    - ``debut``: cans whose first-ever consumption (local) fell in this period.
+    - ``international``: cans with ``country != 'Brasil'`` (or null) consumed in
+      the period. Just another highlight — no special precedence.
+    """
+
+    total_count: int
+    favorite: FavoriteHighlight | None
+    caffeine_mg: int
+    top_day: TopDayHighlight | None = None
+    rare: list[MonsterRef] = []
+    debut: list[MonsterRef] = []
+    international: list[MonsterRef] = []
 
 
 # ──────────────────────────── Export ────────────────────────────

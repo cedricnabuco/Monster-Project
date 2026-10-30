@@ -45,6 +45,79 @@ def _local_today() -> date:
     return now.date()
 
 
+# ──────────────────────── Period / bucketing ─────────────────────
+# Allowed period selectors for the stats endpoints (Onda 4). Anything else is
+# rejected at the router (422). ``all`` has no lower bound.
+PERIODS: tuple[str, ...] = ("week", "month", "90d", "180d", "year", "all")
+
+# Length of each period's window, in *local* calendar days (inclusive of
+# today). ``all`` is unbounded and absent from this map.
+_PERIOD_DAYS: dict[str, int] = {
+    "week": 7,
+    "month": 30,
+    "90d": 90,
+    "180d": 180,
+    "year": 365,
+}
+
+# The time bucket each period aggregates its series into. Chosen so a typical
+# 1–2 cans/day never produces a floor-scraping chart on the long windows.
+_PERIOD_BUCKET: dict[str, str] = {
+    "week": "day",
+    "month": "day",
+    "90d": "week",
+    "180d": "week",
+    "year": "month",
+    "all": "month",
+}
+
+
+def period_window(period: str) -> tuple[date | None, date]:
+    """Return the ``(start, end)`` local-day window for ``period``.
+
+    ``end`` is always local *today* (inclusive). ``start`` is ``end`` minus the
+    period length plus one (so ``week`` yields exactly 7 days including today).
+    ``all`` has no lower bound and returns ``(None, today)``.
+    """
+    today = _local_today()
+    if period == "all":
+        return None, today
+    days = _PERIOD_DAYS[period]
+    return today - timedelta(days=days - 1), today
+
+
+def bucket_for(period: str) -> str:
+    """Return the time bucket (``'day'``/``'week'``/``'month'``) for ``period``."""
+    return _PERIOD_BUCKET[period]
+
+
+def _bucket_key(day: date, bucket: str) -> date:
+    """Normalize a local calendar day to the start date of its bucket.
+
+    - ``day`` → the day itself.
+    - ``week`` → the Monday of that ISO week.
+    - ``month`` → the first day of that month.
+    """
+    if bucket == "day":
+        return day
+    if bucket == "week":
+        return day - timedelta(days=day.weekday())
+    return day.replace(day=1)
+
+
+def _period_filter(period: str):
+    """SQLAlchemy WHERE clause restricting logs to ``period``'s local-day window.
+
+    Returns ``None`` for ``all`` (no restriction). The comparison is done on the
+    dialect-aware local-day expression so it matches the diary's day grouping.
+    """
+    start, end = period_window(period)
+    day_col = _local_day_column()
+    if start is None:
+        return day_col <= end.isoformat()
+    return (day_col >= start.isoformat()) & (day_col <= end.isoformat())
+
+
 # ──────────────────────────── Monster ────────────────────────────
 def list_monsters(db: Session) -> list[models.Monster]:
     stmt = (
@@ -191,7 +264,14 @@ def all_reviews(db: Session) -> list[models.Review]:
 
 
 # ──────────────────────────── Stats ────────────────────────────
-def stats_summary(db: Session) -> schemas.StatsSummary:
+def stats_summary(db: Session, period: str = "all") -> schemas.StatsSummary:
+    """Summary stats. ``total_tried`` is always global (catalog progress); the
+    consumption-derived totals (``total_consumptions``, caffeine, volume,
+    favorite) are restricted to ``period``'s local-day window.
+    """
+    period_clause = _period_filter(period)
+
+    # Catalog progress is global by nature — never windowed.
     total_monsters = db.scalar(select(func.count(models.Monster.id))) or 0
     total_tried = (
         db.scalar(
@@ -199,47 +279,52 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
         )
         or 0
     )
-    total_consumptions = db.scalar(select(func.count(models.ConsumptionLog.id))) or 0
 
-    total_caffeine = (
-        db.scalar(
-            select(func.coalesce(func.sum(models.Monster.caffeine_mg), 0))
-            .select_from(models.ConsumptionLog)
-            .join(models.Monster, models.Monster.id == models.ConsumptionLog.monster_id)
-        )
-        or 0
+    consumptions_stmt = select(func.count(models.ConsumptionLog.id))
+    if period_clause is not None:
+        consumptions_stmt = consumptions_stmt.where(period_clause)
+    total_consumptions = db.scalar(consumptions_stmt) or 0
+
+    caffeine_stmt = (
+        select(func.coalesce(func.sum(models.Monster.caffeine_mg), 0))
+        .select_from(models.ConsumptionLog)
+        .join(models.Monster, models.Monster.id == models.ConsumptionLog.monster_id)
     )
+    if period_clause is not None:
+        caffeine_stmt = caffeine_stmt.where(period_clause)
+    total_caffeine = db.scalar(caffeine_stmt) or 0
 
     # Sum the EFFECTIVE per-log volume: the log's own override wins, falling
     # back to the monster's default, then 0 (mirrors total_caffeine but with
     # the per-log override coalesce).
-    total_volume = (
-        db.scalar(
-            select(
-                func.coalesce(
-                    func.sum(
-                        func.coalesce(
-                            models.ConsumptionLog.volume_ml,
-                            models.Monster.volume_ml,
-                            0,
-                        )
-                    ),
-                    0,
-                )
+    volume_stmt = (
+        select(
+            func.coalesce(
+                func.sum(
+                    func.coalesce(
+                        models.ConsumptionLog.volume_ml,
+                        models.Monster.volume_ml,
+                        0,
+                    )
+                ),
+                0,
             )
-            .select_from(models.ConsumptionLog)
-            .join(models.Monster, models.Monster.id == models.ConsumptionLog.monster_id)
         )
-        or 0
+        .select_from(models.ConsumptionLog)
+        .join(models.Monster, models.Monster.id == models.ConsumptionLog.monster_id)
     )
+    if period_clause is not None:
+        volume_stmt = volume_stmt.where(period_clause)
+    total_volume = db.scalar(volume_stmt) or 0
 
+    # Average stars is global (a property of the reviews, not of a window).
     avg_stars = db.scalar(
         select(func.avg(models.Review.stars)).where(
             models.Review.stars.isnot(None)
         )
     )
 
-    fav_row = db.execute(
+    fav_stmt = (
         select(
             models.Monster.id,
             models.Monster.name,
@@ -248,7 +333,10 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
         .join(models.ConsumptionLog, models.ConsumptionLog.monster_id == models.Monster.id)
         .group_by(models.Monster.id)
         .order_by(func.count(models.ConsumptionLog.id).desc(), models.Monster.name)
-    ).first()
+    )
+    if period_clause is not None:
+        fav_stmt = fav_stmt.where(period_clause)
+    fav_row = db.execute(fav_stmt).first()
 
     return schemas.StatsSummary(
         total_monsters=total_monsters,
@@ -262,50 +350,252 @@ def stats_summary(db: Session) -> schemas.StatsSummary:
     )
 
 
-def consumption_by_monster(db: Session) -> list[schemas.ConsumptionByMonster]:
-    rows = db.execute(
+def consumption_by_monster(
+    db: Session, period: str = "all"
+) -> list[schemas.ConsumptionByMonster]:
+    """Per-monster consumption counts within ``period``, carrying each can's
+    ``color`` so the frontend can tint the bars per can.
+    """
+    period_clause = _period_filter(period)
+    stmt = (
         select(
             models.Monster.id,
             models.Monster.name,
+            models.Monster.color,
             func.count(models.ConsumptionLog.id).label("cnt"),
         )
         .join(models.ConsumptionLog, models.ConsumptionLog.monster_id == models.Monster.id)
         .group_by(models.Monster.id)
         .order_by(func.count(models.ConsumptionLog.id).desc(), models.Monster.name)
-    ).all()
+    )
+    if period_clause is not None:
+        stmt = stmt.where(period_clause)
+    rows = db.execute(stmt).all()
     return [
-        schemas.ConsumptionByMonster(monster_id=r.id, monster_name=r.name, count=r.cnt)
+        schemas.ConsumptionByMonster(
+            monster_id=r.id, monster_name=r.name, color=r.color, count=r.cnt
+        )
         for r in rows
     ]
 
 
-def consumption_over_time(db: Session) -> list[schemas.ConsumptionOverTime]:
+def consumption_over_time(
+    db: Session, period: str = "all"
+) -> list[schemas.ConsumptionOverTime]:
+    """Consumption counts over time, bucketed by ``period``'s bucket (day/week/
+    month). Days are grouped by the local calendar day in SQL, then rolled into
+    buckets in pure Python for identical results on SQLite and Postgres.
+    """
+    period_clause = _period_filter(period)
+    bucket = bucket_for(period)
     day_col = _local_day_column()
-    rows = db.execute(
+    stmt = (
         select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
         .group_by(day_col)
-        .order_by(day_col)
-    ).all()
+    )
+    if period_clause is not None:
+        stmt = stmt.where(period_clause)
+    rows = db.execute(stmt).all()
+    buckets: dict[date, int] = {}
+    for r in rows:
+        key = _bucket_key(_as_date(r.day), bucket)
+        buckets[key] = buckets.get(key, 0) + int(r.cnt)
     return [
-        schemas.ConsumptionOverTime(day=_as_date(r.day), count=r.cnt) for r in rows
+        schemas.ConsumptionOverTime(day=k, count=buckets[k]) for k in sorted(buckets)
     ]
 
 
-def caffeine_by_period(db: Session) -> list[schemas.CaffeineByPeriod]:
+def caffeine_by_period(
+    db: Session, period: str = "all"
+) -> list[schemas.CaffeineByPeriod]:
+    """Caffeine (mg) summed per time bucket within ``period`` (day/week/month).
+
+    Same dialect-safe pattern as ``consumption_over_time``: aggregate per local
+    day in SQL, then roll into buckets in Python.
+    """
+    period_clause = _period_filter(period)
+    bucket = bucket_for(period)
     day_col = _local_day_column()
-    rows = db.execute(
+    stmt = (
         select(
             day_col.label("day"),
             func.coalesce(func.sum(models.Monster.caffeine_mg), 0).label("caffeine"),
         )
         .join(models.Monster, models.Monster.id == models.ConsumptionLog.monster_id)
         .group_by(day_col)
-        .order_by(day_col)
-    ).all()
+    )
+    if period_clause is not None:
+        stmt = stmt.where(period_clause)
+    rows = db.execute(stmt).all()
+    buckets: dict[date, int] = {}
+    for r in rows:
+        key = _bucket_key(_as_date(r.day), bucket)
+        buckets[key] = buckets.get(key, 0) + int(r.caffeine)
     return [
-        schemas.CaffeineByPeriod(day=_as_date(r.day), caffeine_mg=int(r.caffeine))
-        for r in rows
+        schemas.CaffeineByPeriod(day=k, caffeine_mg=buckets[k]) for k in sorted(buckets)
     ]
+
+
+def consumption_heatmap(db: Session, period: str = "all") -> list[schemas.HeatmapCell]:
+    """Per-local-day consumption counts within ``period`` (GitHub-style grid).
+
+    Always keyed by the raw local day (never bucketed) so the frontend can lay
+    out a calendar. Only days with ≥1 consumption are returned; the frontend
+    fills the gaps for the grid.
+    """
+    period_clause = _period_filter(period)
+    day_col = _local_day_column()
+    stmt = (
+        select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
+        .group_by(day_col)
+        .order_by(day_col)
+    )
+    if period_clause is not None:
+        stmt = stmt.where(period_clause)
+    rows = db.execute(stmt).all()
+    return [
+        schemas.HeatmapCell(day=_as_date(r.day), count=int(r.cnt)) for r in rows
+    ]
+
+
+def period_highlights(db: Session, period: str = "all") -> schemas.PeriodHighlights:
+    """Compute the narrative highlights card for ``period``.
+
+    See ``schemas.PeriodHighlights`` for the field contract. "Rare" is pinned to
+    the 5 least-consumed cans of all time (cans with ≥1 log), intersected with
+    what was actually consumed in the period. "Debut" is a can whose first-ever
+    (all-time) consumption fell inside the window. "International" is any can
+    consumed in the period with ``country != 'Brasil'`` (or null).
+    """
+    period_clause = _period_filter(period)
+    start, end = period_window(period)
+    day_col = _local_day_column()
+
+    def _with_period(stmt):
+        return stmt.where(period_clause) if period_clause is not None else stmt
+
+    # Total cans + caffeine in the period.
+    total_count = db.scalar(_with_period(select(func.count(models.ConsumptionLog.id)))) or 0
+    caffeine = (
+        db.scalar(
+            _with_period(
+                select(func.coalesce(func.sum(models.Monster.caffeine_mg), 0))
+                .select_from(models.ConsumptionLog)
+                .join(
+                    models.Monster,
+                    models.Monster.id == models.ConsumptionLog.monster_id,
+                )
+            )
+        )
+        or 0
+    )
+
+    # Per-monster counts in the period (drives favorite / rare / debut / intl).
+    rows = db.execute(
+        _with_period(
+            select(
+                models.Monster.id,
+                models.Monster.name,
+                models.Monster.color,
+                models.Monster.country,
+                func.count(models.ConsumptionLog.id).label("cnt"),
+            )
+            .join(
+                models.ConsumptionLog,
+                models.ConsumptionLog.monster_id == models.Monster.id,
+            )
+            .group_by(models.Monster.id)
+            .order_by(func.count(models.ConsumptionLog.id).desc(), models.Monster.name)
+        )
+    ).all()
+
+    favorite = None
+    if rows:
+        top = rows[0]
+        favorite = schemas.FavoriteHighlight(
+            id=top.id, name=top.name, color=top.color, count=int(top.cnt)
+        )
+
+    period_monster_ids = {r.id for r in rows}
+
+    # International cans consumed in the period (country != 'Brasil' or null).
+    international = [
+        schemas.MonsterRef(id=r.id, name=r.name, color=r.color)
+        for r in rows
+        if r.country != "Brasil"
+    ]
+
+    # "Rare": the 5 least-consumed cans of all time (cans with ≥1 log),
+    # intersected with what was consumed in the period.
+    rare: list[schemas.MonsterRef] = []
+    if period_monster_ids:
+        least_rows = db.execute(
+            select(
+                models.Monster.id,
+                models.Monster.name,
+                models.Monster.color,
+            )
+            .join(
+                models.ConsumptionLog,
+                models.ConsumptionLog.monster_id == models.Monster.id,
+            )
+            .group_by(models.Monster.id)
+            .order_by(func.count(models.ConsumptionLog.id).asc(), models.Monster.name)
+            .limit(5)
+        ).all()
+        rare = [
+            schemas.MonsterRef(id=r.id, name=r.name, color=r.color)
+            for r in least_rows
+            if r.id in period_monster_ids
+        ]
+
+    # "Debut": cans whose first-ever local consumption day falls in the window.
+    debut: list[schemas.MonsterRef] = []
+    if period_monster_ids:
+        first_rows = db.execute(
+            select(
+                models.Monster.id,
+                models.Monster.name,
+                models.Monster.color,
+                func.min(day_col).label("first_day"),
+            )
+            .join(
+                models.ConsumptionLog,
+                models.ConsumptionLog.monster_id == models.Monster.id,
+            )
+            .group_by(models.Monster.id)
+        ).all()
+        for r in first_rows:
+            if r.id not in period_monster_ids:
+                continue
+            first_day = _as_date(r.first_day)
+            if (start is None or first_day >= start) and first_day <= end:
+                debut.append(
+                    schemas.MonsterRef(id=r.id, name=r.name, color=r.color)
+                )
+
+    # Top day: the local day with the most consumptions in the period.
+    top_day = None
+    day_rows = db.execute(
+        _with_period(
+            select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
+            .group_by(day_col)
+            .order_by(func.count(models.ConsumptionLog.id).desc(), day_col)
+        )
+    ).all()
+    if day_rows:
+        best = day_rows[0]
+        top_day = schemas.TopDayHighlight(day=_as_date(best.day), count=int(best.cnt))
+
+    return schemas.PeriodHighlights(
+        total_count=int(total_count),
+        favorite=favorite,
+        caffeine_mg=int(caffeine),
+        top_day=top_day,
+        rare=rare,
+        debut=debut,
+        international=international,
+    )
 
 
 def consumption_by_week(db: Session) -> list[schemas.ConsumptionByWeek]:

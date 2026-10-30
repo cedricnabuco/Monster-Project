@@ -91,10 +91,47 @@ export interface StatsSummary {
   favorite_monster_name: string | null
 }
 
+// Time window selector for the stats endpoints (Onda 4). Mirrors the backend
+// `Period` enum.
+export type StatPeriod = 'week' | 'month' | '90d' | '180d' | 'year' | 'all'
+
 export interface ConsumptionByMonster {
   monster_id: number
   monster_name: string
+  // Per-can hex color (#RRGGBB) or null — used to tint the bars per can.
+  color: string | null
   count: number
+}
+
+export interface HeatmapCell {
+  // ISO date (YYYY-MM-DD) of a local calendar day.
+  day: string
+  count: number
+}
+
+export interface MonsterRef {
+  id: number
+  name: string
+  color: string | null
+}
+
+export interface FavoriteHighlight extends MonsterRef {
+  count: number
+}
+
+export interface TopDayHighlight {
+  day: string
+  count: number
+}
+
+export interface PeriodHighlights {
+  total_count: number
+  favorite: FavoriteHighlight | null
+  caffeine_mg: number
+  top_day: TopDayHighlight | null
+  rare: MonsterRef[]
+  debut: MonsterRef[]
+  international: MonsterRef[]
 }
 
 export interface ConsumptionByWeek {
