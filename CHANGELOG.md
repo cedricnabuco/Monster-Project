@@ -101,6 +101,39 @@ Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
 ## 📦 Lotes de implementação (linha do tempo)
 
+### Lote 11 — Onda 5 do plano: exportação implementada e depois CONGELADA ❄️
+
+Quinta onda do [PLANO.md](./docs/PLANO.md). Começou enxugada num refino (conteúdo do
+export mantido, importação adiada) e entregou um botão único "Exportar" (dropdown
+JSON/CSV). Ao experimentar a feature, porém, o usuário decidiu que **não a usaria** e
+pediu para **congelar** a Onda 5: o botão foi **removido da UI**. A onda não foi
+descartada — fica marcada para **descongelar** numa fase futura (anotado no
+[BACKLOG](./BACKLOG.md)).
+
+- **Dropdown "Exportar" (Task 16) — construído e depois removido da UI** — chegou a ser
+  criado o componente `ExportMenu.tsx` (dropdown controlado espelhando o disclosure do
+  `CatalogFilterBar`: fecha ao clicar fora/Escape com foco de volta no botão, chevron que
+  gira 180°, `aria-haspopup="menu"`/`aria-expanded`/`aria-controls`, painel `role="menu"`
+  com itens `role="menuitem"`, cada item com "Exportando…"/`disabled`), mais o seu teste
+  `ExportMenu.test.tsx` (8 casos). Em seguida, por decisão do usuário, o `<ExportMenu/>`
+  foi **desplugado do cabeçalho da `StatsPage`** — junto com os handlers
+  `handleExport`/`handleExportCsv`, os estados `exporting`/`exportingCsv` e os imports das
+  funções de export. **No lugar do botão, o `PeriodSelector` subiu para o cabeçalho**, ao
+  lado do título "Estatísticas".
+- **O que permanece em disco (congelado, pronto pra descongelar)** — o backend de export
+  (`routers/export.py`, `GET /export/json` + `GET /export/csv`) segue **intocado**; no
+  frontend, `exportJson`/`exportCsv` em `api/client.ts` e os arquivos `ExportMenu.tsx` /
+  `ExportMenu.test.tsx` **continuam no repositório**, apenas sem nenhum import ativo nas
+  páginas. Descongelar = replugar o `<ExportMenu/>` (ou gatilho equivalente) no cabeçalho
+  das Estatísticas.
+- **Escopo e verificação** — mudanças limitadas a `frontend/src` (`StatsPage.tsx`, com os
+  arquivos do `ExportMenu` mantidos desplugados) e aos docs. Verificação no `frontend/`:
+  `npx vitest --run` (108 passando, 16 suites — os 8 casos do `ExportMenu` continuam
+  válidos testando o componente isolado), `npm run lint` (0 erros; 3 warnings
+  pré-existentes do baseline em `LogEntryForm`/`DiaryPage`) e `npm run build` (ok). (Tasks
+  16 e 17 marcadas como `[~]` no [PLANO.md](./docs/PLANO.md); Onda 5 sinalizada como
+  congelada no plano e no backlog.)
+
 ### Lote 8 — Onda 2 do plano: catálogo mais rico (filtros, ordenação e "não experimentado")
 
 Segunda onda do [PLANO.md](./docs/PLANO.md) (Tasks 4, 5 e 6), toda **client-side** —
@@ -201,6 +234,69 @@ Terceira onda do [PLANO.md](./docs/PLANO.md) (Tasks 8, 9 e 10), toda **front-end
   (90 passando, 12 suites), incluindo testes novos para `topMonstersForQuickLog` e o
   atalho de 1 toque na UI (`DiaryPage.quicklog.test.tsx`). (Tasks 9 e 10 marcadas como
   concluídas no [PLANO.md](./docs/PLANO.md); Task 8 marcada como feita.)
+
+### Lote 10 — Onda 4 do plano: estatísticas mais ricas (período, cores, heatmap e destaques)
+
+Quarta onda do [PLANO.md](./docs/PLANO.md) (Tasks 11–15). Os `[REFINAR]` originais
+foram fechados num refino com o usuário e o desenho ficou gravado na Task 11. Sem
+migração Alembic (todos os campos usados já existiam) e sem novas dependências.
+
+- **Desenho da Onda 4 (Task 11)** — decisões de UX fechadas e registradas no `PLANO.md`:
+  período global de 6 valores (`week`, `month`, `90d`, `180d`, `year`, `all`, default
+  `90d`) com **bucket automático pela janela** (semana/mês → por dia; 90d/180d → por
+  semana ISO; ano/sempre → por mês), cores das latas nos gráficos, cards que refletem o
+  período (exceto "Provados" e "Recorde de streak", globais por natureza), heatmap
+  seguindo o período e as regras do card de destaques.
+- **Recorte por período no backend (Task 12)** — novos helpers em `crud.py`:
+  `period_window(period)` (janela em dias locais inclusiva até hoje, reusando
+  `_local_today()`; `all` sem limite inferior), `bucket_for(period)` e `_bucket_key` (dia
+  → próprio dia; semana → segunda ISO; mês → dia 1), e `_period_filter` (cláusula WHERE
+  sobre o dia local dialect-aware). `stats_summary`, `consumption_over_time` e
+  `caffeine_by_period` passaram a aceitar `period`: o summary recorta consumos/cafeína/
+  volume/favorito pela janela (mantendo `total_tried` e a média de estrelas globais); as
+  séries agregam pelo bucket do período em **Python puro** (paridade SQLite/Postgres,
+  como o `consumption_by_week`). O router valida `period` por um `Enum` (valor inválido →
+  **422**).
+- **Cor no by-monster + highlights + heatmap (Task 13)** — `schemas.ConsumptionByMonster`
+  ganhou `color: str | None` (preenchido em `consumption_by_monster`, que também aceita
+  `period`). Novo `GET /stats/highlights?period=` (`schemas.PeriodHighlights`): sempre
+  `total_count`, `favorite {id,name,color,count}` e `caffeine_mg`; opcionais `top_day`,
+  `rare`, `debut` e `international` (listas vazias/nulo quando não se aplica). Regras:
+  favorito = mais consumido no período; **raro** = lata consumida no período que está
+  entre os 5 sabores menos consumidos de todo o histórico (só latas com ≥1 log);
+  **estreia** = lata cujo primeiro consumo local de todos os tempos cai na janela;
+  **internacional** = lata do período com `country != "Brasil"` ou nulo (só mais um
+  destaque, sem prioridade). Novo `GET /stats/heatmap?period=` com contagem por dia local
+  na janela. Testes novos em `backend/tests/test_stats_period.py` (17 casos cobrindo
+  janela/bucket, 422, summary recortado, cor por lata, cada regra de highlight e o
+  heatmap).
+- **Seletor de período + cards/gráficos reagindo (Task 14)** — `api/client.ts` e
+  `types.ts` ganharam `period` nas chamadas de stats, o tipo `StatPeriod` e `color` em
+  `ConsumptionByMonster`. Novo `PeriodSelector` — um **dropdown** acessível (espelha o
+  padrão de listbox do `MonsterSelect`: trigger com o período atual escrito + chevron,
+  abre a lista, navegação por teclado, fecha no Escape/clique fora) com os 6 períodos e
+  default **`90d`** — no topo do `StatsPage`, com refetch ao trocar. O card **"Média
+  estrelas" foi removido**; Consumos/Favorito/Cafeína total/Volume total vêm do
+  `summary?period=`, "Provados" e "Recorde de streak" seguem globais. O gráfico "por
+  Monster" agora pinta cada barra com a cor da lata (`<Cell fill={color ?? ACCENT}>`). A
+  série temporal foi unificada num único gráfico de barras via `over-time?period=` (bucket
+  do backend), **aposentando** o gráfico "por semana" separado e a linha diária fixa; o
+  `tickFormatter` formata por bucket (dia/semana `dd/MM`, mês `MM/AAAA`). A cafeína usa o
+  mesmo bucket.
+- **Heatmap + card de destaques (Task 15)** — `getHeatmap`/`getHighlights` no client;
+  novo `HeatmapGrid` (grade de dias estilo GitHub em CSS puro, colunas por semana, 4
+  degraus de intensidade derivados do verde de acento, preenchendo lacunas; segue o
+  período global) e `HighlightsCard` (monta as frases dinamicamente, sem placeholders,
+  usando o `ColorDot`). O `ColorDot` foi extraído do `MonsterSelect` para um componente
+  compartilhado (`components/ColorDot.tsx`). Testes novos de render para `HighlightsCard`
+  (caso completo e só com os campos fixos), `PeriodSelector` (troca de período,
+  `aria-pressed`) e `HeatmapGrid` (dias com lacuna preenchida e estado vazio).
+- **Escopo e verificação** — backend intocado além de stats (sem mudança no `POST /logs`
+  nem no diário). Backend: `pytest` (68 passando). Frontend: `npx vitest --run` (99
+  passando, 15 suites), `npm run lint` (0 erros; 3 warnings pré-existentes do baseline em
+  `LogEntryForm`/`DiaryPage`) e `npm run build` (ok). O endpoint `GET /stats/by-week`
+  permanece na API (sem uso no front agora). (Tasks 11–15 marcadas como concluídas no
+  [PLANO.md](./docs/PLANO.md).)
 
 ### Lote 7 — Onda 1 do plano: seleção com cor + registro rápido no diário (28/10/2026)
 

@@ -9,11 +9,14 @@ import type {
   ConsumptionLogUpdate,
   ConsumptionOverTimePoint,
   ExportBundle,
+  HeatmapCell,
   Monster,
   MonsterCreate,
   MonsterUpdate,
+  PeriodHighlights,
   Review,
   ReviewUpsert,
+  StatPeriod,
   StatsSummary,
   StreakInfo,
 } from '../types'
@@ -111,23 +114,42 @@ export async function deleteLog(id: number): Promise<void> {
 }
 
 // ── Stats ───────────────────────────────────────────────────────────────────
-export async function getStatsSummary(): Promise<StatsSummary> {
-  const { data } = await api.get<StatsSummary>('/stats/summary')
+// All period-aware endpoints accept an optional `period`; when omitted the
+// backend defaults to the full history ('all'), preserving the prior behavior.
+function periodParams(period?: StatPeriod): AxiosRequestConfig | undefined {
+  return period ? { params: { period } } : undefined
+}
+
+export async function getStatsSummary(period?: StatPeriod): Promise<StatsSummary> {
+  const { data } = await api.get<StatsSummary>('/stats/summary', periodParams(period))
   return data
 }
 
-export async function getByMonster(): Promise<ConsumptionByMonster[]> {
-  const { data } = await api.get<ConsumptionByMonster[]>('/stats/by-monster')
+export async function getByMonster(
+  period?: StatPeriod,
+): Promise<ConsumptionByMonster[]> {
+  const { data } = await api.get<ConsumptionByMonster[]>(
+    '/stats/by-monster',
+    periodParams(period),
+  )
   return data
 }
 
-export async function getOverTime(): Promise<ConsumptionOverTimePoint[]> {
-  const { data } = await api.get<ConsumptionOverTimePoint[]>('/stats/over-time')
+export async function getOverTime(
+  period?: StatPeriod,
+): Promise<ConsumptionOverTimePoint[]> {
+  const { data } = await api.get<ConsumptionOverTimePoint[]>(
+    '/stats/over-time',
+    periodParams(period),
+  )
   return data
 }
 
-export async function getCaffeine(): Promise<CaffeineByPeriod[]> {
-  const { data } = await api.get<CaffeineByPeriod[]>('/stats/caffeine')
+export async function getCaffeine(period?: StatPeriod): Promise<CaffeineByPeriod[]> {
+  const { data } = await api.get<CaffeineByPeriod[]>(
+    '/stats/caffeine',
+    periodParams(period),
+  )
   return data
 }
 
@@ -138,6 +160,19 @@ export async function getStreaks(): Promise<StreakInfo> {
 
 export async function getByWeek(): Promise<ConsumptionByWeek[]> {
   const { data } = await api.get<ConsumptionByWeek[]>('/stats/by-week')
+  return data
+}
+
+export async function getHighlights(period?: StatPeriod): Promise<PeriodHighlights> {
+  const { data } = await api.get<PeriodHighlights>(
+    '/stats/highlights',
+    periodParams(period),
+  )
+  return data
+}
+
+export async function getHeatmap(period?: StatPeriod): Promise<HeatmapCell[]> {
+  const { data } = await api.get<HeatmapCell[]>('/stats/heatmap', periodParams(period))
   return data
 }
 

@@ -3,29 +3,32 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
 import {
-  exportCsv,
-  exportJson,
   getByMonster,
-  getByWeek,
   getCaffeine,
+  getHeatmap,
+  getHighlights,
   getOverTime,
   getStatsSummary,
   getStreaks,
 } from '../api/client'
+import HeatmapGrid from '../components/HeatmapGrid'
+import HighlightsCard from '../components/HighlightsCard'
+import PeriodSelector from '../components/PeriodSelector'
 import { ErrorState, Loading } from '../components/StateViews'
 import type {
   CaffeineByPeriod,
   ConsumptionByMonster,
-  ConsumptionByWeek,
   ConsumptionOverTimePoint,
+  HeatmapCell,
+  PeriodHighlights,
+  StatPeriod,
   StatsSummary,
   StreakInfo,
 } from '../types'
@@ -55,246 +58,220 @@ const tooltipStyle = {
   color: '#e8e8e8',
 }
 
+// The bucket a period aggregates its time series into (mirrors the backend).
+function bucketFor(period: StatPeriod): 'day' | 'week' | 'month' {
+  if (period === 'week' || period === 'month') return 'day'
+  if (period === '90d' || period === '180d') return 'week'
+  return 'month'
+}
+
+// Format a bucket's ISO day key according to the active bucket: day/week as
+// dd/MM (week = its Monday), month as MM/AAAA. Parsed at local midnight so the
+// label matches the local day the backend sent (no UTC shift).
+function formatBucketTick(iso: string, bucket: 'day' | 'week' | 'month'): string {
+  const d = new Date(iso + 'T00:00:00')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  if (bucket === 'month') return `${mm}/${d.getFullYear()}`
+  return `${dd}/${mm}`
+}
+
 export default function StatsPage() {
+  const [period, setPeriod] = useState<StatPeriod>('90d')
+
   const [summary, setSummary] = useState<StatsSummary | null>(null)
   const [byMonster, setByMonster] = useState<ConsumptionByMonster[]>([])
   const [overTime, setOverTime] = useState<ConsumptionOverTimePoint[]>([])
   const [caffeine, setCaffeine] = useState<CaffeineByPeriod[]>([])
+  const [highlights, setHighlights] = useState<PeriodHighlights | null>(null)
+  const [heatmap, setHeatmap] = useState<HeatmapCell[]>([])
+  // "Provados" and "Recorde de streak" are global by nature — fetched once.
   const [streaks, setStreaks] = useState<StreakInfo | null>(null)
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [exporting, setExporting] = useState(false)
-  const [exportingCsv, setExportingCsv] = useState(false)
-  const [weekly, setWeekly] = useState<ConsumptionByWeek[]>([])
-  const [weeklyLoading, setWeeklyLoading] = useState(true)
-  const [weeklyError, setWeeklyError] = useState<string | null>(null)
 
+  // Period-driven data: refetch whenever the selected period changes.
   useEffect(() => {
+    let cancelled = false
     async function load() {
+      setLoading(true)
+      setError(null)
       try {
-        const [s, bm, ot, caf, st] = await Promise.all([
-          getStatsSummary(),
-          getByMonster(),
-          getOverTime(),
-          getCaffeine(),
-          getStreaks(),
+        const [s, bm, ot, caf, hl, hm] = await Promise.all([
+          getStatsSummary(period),
+          getByMonster(period),
+          getOverTime(period),
+          getCaffeine(period),
+          getHighlights(period),
+          getHeatmap(period),
         ])
+        if (cancelled) return
         setSummary(s)
         setByMonster(bm)
         setOverTime(ot)
         setCaffeine(caf)
-        setStreaks(st)
+        setHighlights(hl)
+        setHeatmap(hm)
       } catch (err) {
+        if (cancelled) return
         console.error('Falha ao carregar estatísticas:', err)
         setError('Não foi possível carregar as estatísticas.')
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
     void load()
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [period])
 
+  // Global stats (streak record) — load once, independent of the period.
   useEffect(() => {
-    async function loadWeekly() {
+    async function loadGlobal() {
       try {
-        setWeekly(await getByWeek())
+        setStreaks(await getStreaks())
       } catch (err) {
-        console.error('Falha ao carregar o consumo semanal:', err)
-        setWeeklyError('Não foi possível carregar o consumo semanal.')
-      } finally {
-        setWeeklyLoading(false)
+        console.error('Falha ao carregar o recorde de streak:', err)
       }
     }
-    void loadWeekly()
+    void loadGlobal()
   }, [])
 
-  async function handleExport() {
-    setExporting(true)
-    try {
-      const bundle = await exportJson()
-      const blob = new Blob([JSON.stringify(bundle, null, 2)], {
-        type: 'application/json',
-      })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `monster-export-${new Date().toISOString().slice(0, 10)}.json`
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      console.error('Falha ao exportar JSON:', err)
-      setError('Não foi possível exportar os dados.')
-    } finally {
-      setExporting(false)
-    }
-  }
-
-  async function handleExportCsv() {
-    setExportingCsv(true)
-    try {
-      const csv = await exportCsv()
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `monster-export-${new Date().toISOString().slice(0, 10)}.csv`
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      console.error('Falha ao exportar CSV:', err)
-      setError('Não foi possível exportar os dados.')
-    } finally {
-      setExportingCsv(false)
-    }
-  }
-
-  if (loading) return <Loading />
-  if (error) return <ErrorState message={error} />
+  const bucket = bucketFor(period)
 
   return (
     <section className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-bold">Estatísticas</h2>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={() => void handleExport()}
-            disabled={exporting}
-          >
-            {exporting ? 'Exportando…' : 'Exportar JSON'}
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={() => void handleExportCsv()}
-            disabled={exportingCsv}
-          >
-            {exportingCsv ? 'Exportando…' : 'Exportar CSV'}
-          </button>
-        </div>
+        <PeriodSelector value={period} onChange={setPeriod} disabled={loading} />
       </div>
 
-      {summary && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <SummaryCard label="Consumos" value={summary.total_consumptions} />
-          <SummaryCard label="Provados" value={`${summary.total_tried}/${summary.total_monsters}`} />
-          <SummaryCard label="Favorito" value={summary.favorite_monster_name ?? '—'} />
-          <SummaryCard label="Cafeína total" value={`${summary.total_caffeine_mg} mg`} />
-          <SummaryCard label="Volume total" value={`${summary.total_volume_ml} mL`} />
-          <SummaryCard
-            label="Média estrelas"
-            value={summary.average_stars != null ? summary.average_stars.toFixed(1) : '—'}
-          />
-          <SummaryCard
-            label="Recorde de streak"
-            value={streaks ? streaks.best_streak : '—'}
-          />
-        </div>
+      {error ? (
+        <ErrorState message={error} />
+      ) : loading ? (
+        <Loading />
+      ) : (
+        <>
+          {summary && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <SummaryCard label="Consumos" value={summary.total_consumptions} />
+              <SummaryCard
+                label="Provados"
+                value={`${summary.total_tried}/${summary.total_monsters}`}
+              />
+              <SummaryCard label="Favorito" value={summary.favorite_monster_name ?? '—'} />
+              <SummaryCard label="Cafeína total" value={`${summary.total_caffeine_mg} mg`} />
+              <SummaryCard label="Volume total" value={`${summary.total_volume_ml} mL`} />
+              <SummaryCard
+                label="Recorde de streak"
+                value={streaks ? streaks.best_streak : '—'}
+              />
+            </div>
+          )}
+
+          {highlights && <HighlightsCard highlights={highlights} />}
+
+          <div className="card">
+            <h3 className="mb-3 font-semibold">Consumos ao longo do tempo</h3>
+            {overTime.length === 0 ? (
+              <p className="text-sm text-monster-muted">Sem dados ainda.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={overTime}>
+                  <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="day"
+                    tickFormatter={(value: string) => formatBucketTick(value, bucket)}
+                    {...chartAxis}
+                  />
+                  <YAxis allowDecimals={false} {...chartAxis} />
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    cursor={{ fill: 'rgba(57,255,20,0.08)' }}
+                    labelFormatter={(value: string) => formatBucketTick(value, bucket)}
+                  />
+                  <Bar dataKey="count" name="Consumos" fill={ACCENT} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+
+          <div className="card">
+            <h3 className="mb-3 font-semibold">Consumos por Monster</h3>
+            {byMonster.length === 0 ? (
+              <p className="text-sm text-monster-muted">Sem dados ainda.</p>
+            ) : (
+              <ResponsiveContainer
+                width="100%"
+                height={Math.max(220, byMonster.length * 34)}
+              >
+                <BarChart
+                  data={byMonster}
+                  layout="vertical"
+                  margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
+                >
+                  <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
+                  <XAxis type="number" allowDecimals={false} {...chartAxis} />
+                  <YAxis
+                    type="category"
+                    dataKey="monster_name"
+                    width={120}
+                    interval={0}
+                    {...chartAxis}
+                  />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(57,255,20,0.08)' }} />
+                  <Bar dataKey="count" name="Consumos" radius={[0, 4, 4, 0]}>
+                    {byMonster.map((row) => (
+                      <Cell key={row.monster_id} fill={row.color ?? ACCENT} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+
+          <div className="card">
+            <h3 className="mb-3 font-semibold">Cafeína por período</h3>
+            {caffeine.length === 0 ? (
+              <p className="text-sm text-monster-muted">Sem dados ainda.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={caffeine}>
+                  <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="day"
+                    tickFormatter={(value: string) => formatBucketTick(value, bucket)}
+                    {...chartAxis}
+                  />
+                  <YAxis {...chartAxis} />
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    cursor={{ fill: 'rgba(57,255,20,0.08)' }}
+                    labelFormatter={(value: string) => formatBucketTick(value, bucket)}
+                  />
+                  <Bar
+                    dataKey="caffeine_mg"
+                    name="Cafeína (mg)"
+                    fill={ACCENT}
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+
+          <div className="card">
+            <h3 className="mb-3 font-semibold">Mapa de calor de consumo</h3>
+            {heatmap.length === 0 ? (
+              <p className="text-sm text-monster-muted">Sem dados ainda.</p>
+            ) : (
+              <HeatmapGrid cells={heatmap} period={period} />
+            )}
+          </div>
+        </>
       )}
-
-      <div className="card">
-        <h3 className="mb-3 font-semibold">Consumos ao longo do tempo</h3>
-        {overTime.length === 0 ? (
-          <p className="text-sm text-monster-muted">Sem dados ainda.</p>
-        ) : (
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={overTime}>
-              <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-              <XAxis dataKey="day" {...chartAxis} />
-              <YAxis allowDecimals={false} {...chartAxis} />
-              <Tooltip contentStyle={tooltipStyle} />
-              <Line
-                type="monotone"
-                dataKey="count"
-                name="Consumos"
-                stroke={ACCENT}
-                strokeWidth={2}
-                dot={{ r: 3, fill: ACCENT }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        )}
-      </div>
-
-      <div className="card">
-        <h3 className="mb-3 font-semibold">Consumos por semana</h3>
-        {weeklyLoading ? (
-          <Loading />
-        ) : weeklyError ? (
-          <p className="text-sm text-red-400">{weeklyError}</p>
-        ) : weekly.length === 0 ? (
-          <p className="text-sm text-monster-muted">Sem dados ainda.</p>
-        ) : (
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={weekly}>
-              <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-              <XAxis
-                dataKey="week_start_date"
-                // Parse as local midnight (no 'Z') so the dd/MM label matches the
-                // ISO week-start date the backend sent, free of UTC shifting.
-                tickFormatter={(value: string) => {
-                  const d = new Date(value + 'T00:00:00')
-                  const dd = String(d.getDate()).padStart(2, '0')
-                  const mm = String(d.getMonth() + 1).padStart(2, '0')
-                  return `${dd}/${mm}`
-                }}
-                {...chartAxis}
-              />
-              <YAxis allowDecimals={false} {...chartAxis} />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(57,255,20,0.08)' }} />
-              <Bar dataKey="count" name="Consumos" fill={ACCENT} radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </div>
-
-      <div className="card">
-        <h3 className="mb-3 font-semibold">Consumos por Monster</h3>
-        {byMonster.length === 0 ? (
-          <p className="text-sm text-monster-muted">Sem dados ainda.</p>
-        ) : (
-          <ResponsiveContainer
-            width="100%"
-            height={Math.max(220, byMonster.length * 34)}
-          >
-            <BarChart
-              data={byMonster}
-              layout="vertical"
-              margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
-            >
-              <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-              <XAxis type="number" allowDecimals={false} {...chartAxis} />
-              <YAxis
-                type="category"
-                dataKey="monster_name"
-                width={120}
-                interval={0}
-                {...chartAxis}
-              />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(57,255,20,0.08)' }} />
-              <Bar dataKey="count" name="Consumos" fill={ACCENT} radius={[0, 4, 4, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </div>
-
-      <div className="card">
-        <h3 className="mb-3 font-semibold">Cafeína por período</h3>
-        {caffeine.length === 0 ? (
-          <p className="text-sm text-monster-muted">Sem dados ainda.</p>
-        ) : (
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={caffeine}>
-              <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-              <XAxis dataKey="day" {...chartAxis} />
-              <YAxis {...chartAxis} />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(57,255,20,0.08)' }} />
-              <Bar dataKey="caffeine_mg" name="Cafeína (mg)" fill={ACCENT} radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </div>
     </section>
   )
 }

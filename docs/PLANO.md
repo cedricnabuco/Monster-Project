@@ -72,7 +72,7 @@ graph LR
   O1[Onda 1<br/>Quick wins diario+catalogo] --> O2[Onda 2<br/>Catalogo rico]
   O2 --> O3[Onda 3<br/>Novo fluxo do diario REFINAR]
   O3 --> O4[Onda 4<br/>Stats mais ricas]
-  O4 --> O5[Onda 5<br/>Export/Import REFINAR]
+  O4 --> O5[Onda 5<br/>Export CONGELADA]
   O5 --> O6[Onda 6<br/>Ranking intl + Wishlist]
   O6 --> O7[Onda 7<br/>Metas e Conquistas REFINAR]
   O7 --> O8[Onda 8<br/>Extras de UX]
@@ -216,7 +216,7 @@ plano). Substitui o antigo `[REFINAR]` de perguntas em aberto.
 blur, 3 atalhos 30d com fallback pro histórico, ação de 1 toque com spinner, confirmar,
 cancelar ao clicar fora/Escape).
 
-### - [ ] Task 9 — Modal de registro + formulário migrado (estrutura)
+### - [x] Task 9 — Modal de registro + formulário migrado (estrutura)
 **Objetivo:** criar o componente de modal flutuante e mover o formulário de registro
 atual pra dentro dele, sem quebrar o registro. **FRONT**.
 **Guidance:** criar um componente de modal reutilizável (ex.: `Modal`) espelhando o
@@ -233,7 +233,7 @@ dentro da modal chama a API com o payload correto e insere o log no topo.
 consumo pelo formulário completo e ver o novo log no topo do dia; clicar fora fecha sem
 registrar.
 
-### - [ ] Task 10 — Atalhos das 3 mais consumidas (últimos 30 dias)
+### - [x] Task 10 — Atalhos das 3 mais consumidas (últimos 30 dias)
 **Objetivo:** adicionar, no topo da modal, os atalhos de 1 toque para as 3 latas mais
 frequentes. **FRONT**.
 **Guidance:** criar uma função pura (em `diaryMonsterOrder.ts` ou util novo) que recebe
@@ -255,62 +255,160 @@ ver a bolinha de carregando, a modal fechar e o novo registro aparecer no topo c
 
 ## 🌊 Onda 4 — Estatísticas mais ricas
 
-### - [ ] Task 11 — [REFINAR] Quais visões a tela de stats deve ter
-**Objetivo:** decidir o conjunto de visões/gráficos antes de implementar. Sem código.
-**Guidance:** quais gráficos novos (distribuição de notas, cafeína por dia, top
-sabores...), ordem, hierarquia visual e o que remover.
-**Entregável:** lista priorizada de visões.
-**Demo:** lista de visões aprovada.
+_Os `[REFINAR]` originais foram fechados num refino com o usuário. As decisões
+de UX/escopo estão abaixo, na Task 11._
 
-### - [ ] Task 12 — 💡 Filtro por período
-**Objetivo:** ver stats de semana/mês/ano específico, não só o acumulado. **AMBOS**.
-**Guidance:** aceitar `start`/`end` (ou `period`) nos endpoints, respeitando o dia
-local (`LOCAL_DAY_OFFSET_MINUTES`); seletor de período no `StatsPage`.
-**Testes:** API de recorte por período (bordas inclusivas no dia local).
-**Demo:** trocar para "este mês" e ver cards/gráficos recalcularem.
+### - [x] Task 11 — Desenho da Onda 4 (decisões de UX fechadas)
+**Objetivo:** fechar o desenho das stats **antes de codar** (substitui os antigos
+`[REFINAR]` das Tasks 11–15). Sem código de app, só este desenho. Docs.
 
-### - [ ] Task 13 — 💡 Resumo do período (card de destaques)
-**Objetivo:** card com narrativa ("X latas este mês", "sabor favorito", "recorde de
-cafeína em um dia"). **AMBOS**.
-**Guidance:** endpoint ou extensão de `stats_summary` para o período ativo (reusa o
-recorte da Task 12).
-**Testes:** cálculos de destaque.
-**Demo:** o card de destaques muda conforme o período selecionado.
+**Decisões fechadas:**
+- **Período global (1 controle):** um **dropdown** único no topo da `StatsPage` recalcula
+  **todos** os gráficos e cards. Fechado, mostra o período atual escrito; aberto, lista
+  todos. Valores: `week`, `month`, `90d`, `180d`, `year`, `all`. Default **`90d`**.
+- **Bucket automático pela janela:** o próprio período define a unidade de cada ponto
+  da série temporal, para nunca ficar rasteiro (o uso típico é 1–2 latas/dia). O
+  bucketing é feito **no backend em Python puro** (paridade SQLite/Postgres, como o
+  `consumption_by_week` já faz).
+- **Janela (dias locais, inclusiva até hoje):** reusa `_local_today()` e o offset
+  `LOCAL_DAY_OFFSET_MINUTES`. `all` = sem limite inferior.
+- **Filtro no backend:** cada endpoint de série ganha `?period=` (enum; valor inválido
+  → **422**), filtrando pelo **dia local** via `_local_day_column()`.
+- **Cores das latas:** o schema `ConsumptionByMonster` ganha `color: str | None`
+  (fonte única no backend); o gráfico por-lata usa `<Cell fill={color ?? ACCENT}>`.
+- **Gráficos:** mantém os gráficos atuais aplicando período + cores, **unificando a
+  série temporal** num único gráfico de barras (`over-time` bucketizado), que
+  **aposenta** o gráfico "por semana" separado e a linha diária fixa. Nos cards,
+  **remove "Média estrelas"**.
+- **Cards refletem o período:** Consumos, Favorito, Cafeína total e Volume total vêm do
+  `summary?period=`. **"Provados"** e **"Recorde de streak"** continuam **globais** por
+  natureza.
+- **Heatmap segue o período global:** grade pequena em `week`/`month`, cheia em
+  `year`/`all`.
+- **Card de destaques (dinâmico, sem placeholders):**
+  - Sempre: "X latas no período", "sabor favorito do período", "cafeína no período".
+  - "Dia de maior consumo": só quando há consumo no período.
+  - "Sabor raro": lata consumida no período cujo `monster_id` está entre os **5 sabores
+    menos consumidos de todo o histórico** (só latas com ≥1 log).
+  - "Estreia": lata cujo **primeiro consumo de todos os tempos** (MIN `consumed_at`
+    local) cai dentro da janela.
+  - "Internacional": lata do período com `country != "Brasil"` ou nulo (mesma regra do
+    catálogo). É **só mais um destaque**, sem prioridade especial.
+  - Opcionais aparecem só quando aplicáveis; nada de placeholder vazio.
 
-### - [ ] Task 14 — 💡 Mapa de calor de consumo (estilo GitHub)
-**Objetivo:** grade de dias do ano colorida pela intensidade de consumo. **AMBOS**.
-**Guidance:** endpoint com contagem por dia local (reaproveita a agregação diária do
-streak); componente de heatmap no `StatsPage`.
-**Testes:** API da contagem por dia (fuso local correto).
-**Demo:** heatmap com dias mais intensos destacados.
+**Tabela período → janela → bucket:**
 
-### - [ ] Task 15 — Implementar as visões aprovadas
-**Objetivo:** montar os gráficos/visões decididos na Task 11 que ainda faltam. **FRONT**
-(Recharts).
-**Guidance:** compor com Tasks 12/13/14; estados de carregando/vazio/erro consistentes.
-**Testes:** render dos novos gráficos com dados mock.
-**Demo:** tela de stats repaginada reagindo ao período.
+| period | janela              | bucket                  |
+| ------ | ------------------- | ----------------------- |
+| `week` | 7 dias              | dia                     |
+| `month`| 30 dias             | dia                     |
+| `90d`  | 90 dias             | semana (segunda ISO)    |
+| `180d` | 180 dias            | semana (segunda ISO)    |
+| `year` | 365 dias            | mês                     |
+| `all`  | histórico todo      | mês                     |
+
+**Demo:** abrir este `PLANO.md` e ver a Onda 4 com o desenho fechado (período global,
+tabela janela→bucket, cores por lata, cards que refletem o período, heatmap e regras do
+card de destaques).
+
+### - [x] Task 12 — Recorte por período no backend (fundação)
+**Objetivo:** criar os helpers de período/bucketing e expor `?period=` nos endpoints de
+série, sem mudar ainda o frontend. **BACK**.
+**Guidance:** em `crud.py`, `period_window(period) -> (start|None, end)` em dias locais
+(reusa `_local_today()`; `all` sem limite inferior) e `bucket_for(period) ->
+'day'|'week'|'month'`; estender `consumption_over_time`, `caffeine_by_period` e
+`stats_summary` para aceitar `period` e filtrar os logs pelo dia local na janela. A série
+temporal agrega pelo bucket do período em Python puro. Validar `period` no router (enum;
+inválido → 422).
+**Testes:** `period_window` por período (bordas inclusivas no dia local, `all` sem
+limite); bucketing dia/semana/mês; `summary` recortado.
+**Demo:** `over-time?period=year` → ~12 pontos mensais; `?period=week` → pontos diários;
+`summary?period=month` → totais do mês.
+
+### - [x] Task 13 — Cor no by-monster + endpoints de destaques e heatmap
+**Objetivo:** completar a API da Onda 4. **BACK**.
+**Guidance:** (a) `ConsumptionByMonster` ganha `color: str | None`, preenchido em
+`consumption_by_monster`, que passa a aceitar `?period=`; (b) `GET /stats/highlights?
+period=` com `schemas.PeriodHighlights` (`total_count`, `favorite {id,name,color,count}`,
+`caffeine_mg` e os opcionais `top_day {day,count}`, `rare [...]`, `debut [...]`,
+`international [...]`, listas vazias quando não se aplica); (c) `GET /stats/heatmap?
+period=` → `list[{day, count}]` por dia local na janela. Regras de highlight: favorito =
+mais consumido no período; raro = `monster_id` no conjunto dos 5 menos consumidos de todo
+o histórico (só ≥1 log) e consumido no período; estreia = MIN(`consumed_at`) local na
+janela; internacional = `country != "Brasil"` ou nulo, consumido no período.
+**Testes:** `by-monster` com `color` e período; cada regra de highlight (favorito, raro
+com o corte dos 5 menos, estreia dentro/fora, internacional incluindo `country` nulo,
+card sem opcionais quando vazio); heatmap por dia local.
+**Demo:** `highlights?period=all` com favorito/cafeína/total (+ raro/estreia/intl quando
+houver); `by-monster?period=month` com a cor hex por lata.
+
+### - [x] Task 14 — Seletor de período global + cards/gráficos reagindo
+**Objetivo:** plugar o período na tela e aplicar as cores, sem heatmap/destaques ainda.
+**FRONT**.
+**Guidance:** `api/client.ts` ganha o param `period` em
+`getStatsSummary/getByMonster/getOverTime/getCaffeine`; `types.ts` ganha `StatPeriod` e
+`color` em `ConsumptionByMonster`. Criar `PeriodSelector` (dropdown que, fechado, mostra o
+período atual escrito; abre com os 6 períodos; default **`90d`**) no topo do `StatsPage`,
+com refetch ao trocar. **Remover** o card "Média
+estrelas"; Consumos/Favorito/Cafeína total/Volume total vêm do `summary?period=`;
+"Provados" e "Recorde de streak" seguem globais. Gráfico por-monster com `<Cell fill={color
+?? ACCENT}>`. Unificar a série temporal num único gráfico de barras via `over-time?period=`
+(bucket do backend), aposentando o "por semana" e a linha diária; `tickFormatter` por
+bucket (dia `dd/MM`, semana `dd/MM` da segunda, mês `MM/AAAA`). Cafeína no mesmo bucket.
+Estados carregando/vazio/erro via `StateViews`.
+**Testes:** o seletor troca o período e dispara novo fetch; por-monster renderiza uma cor
+por barra; `tickFormatter` por bucket; o card "Média estrelas" não existe mais.
+**Demo:** trocar para "Ano" → 12 barras mensais, barras por lata coloridas e cards
+recalculados pro período.
+
+### - [x] Task 15 — Heatmap + card de destaques e fechamento da onda
+**Objetivo:** montar as duas visões novas e amarrar tudo. **FRONT**.
+**Guidance:** `getHeatmap(period)` e `getHighlights(period)` no client/tipos; componente
+de heatmap (grade de dias estilo GitHub, intensidade numa escala derivada do verde de
+acento; grade pequena em `week`/`month`, cheia em `year`/`all`) consumindo
+`/stats/heatmap?period=`; `HighlightsCard` dinâmico (frases fixas sempre; dia de maior
+consumo/raro/estreia/internacional só quando preenchidos), usando `ColorDot`/cor da lata.
+Ambos reagem ao `PeriodSelector`. Atualizar o `CHANGELOG.md` (lote "Onda 4") e marcar as
+Tasks 11–15 no `PLANO.md`.
+**Testes:** render do heatmap com mock (escala) e do `HighlightsCard` (caso completo e só
+com os campos fixos).
+**Demo:** trocar o período e ver o heatmap e os destaques reagirem; um consumo
+internacional/raro aparece como destaque.
 
 ---
 
-## 🌊 Onda 5 — Exportação e importação
+## 🌊 Onda 5 — Exportação (CONGELADA ❄️)
 
-### - [ ] Task 16 — [REFINAR] + ajustar as funções de exportar
-**Objetivo:** decidir e padronizar o que o export inclui (formatos, campos, nomes) e
-então ajustar. **BACK**.
-**Guidance:** `[REFINAR]` primeiro (quais dados em JSON vs CSV, versionar o schema?),
-depois ajustar `export.py` para o comportamento padronizado.
-**Testes:** seções/campos do JSON e do CSV.
-**Demo:** exportar JSON e CSV padronizados e inspecionar o conteúdo.
+> **❄️ Feature congelada (decisão do usuário).** Depois de implementar o botão único de
+> exportar, o usuário avaliou que não usaria a função e pediu para **congelá-la**: o
+> botão foi **removido da UI** das Estatísticas. A onda não é descartada — deve ser
+> **descongelada** numa fase futura (anotado no [BACKLOG](../BACKLOG.md)).
+>
+> **O que permanece em disco (desplugado, pronto pra descongelar):**
+> - Backend: `routers/export.py` e os endpoints `GET /export/json` + `GET /export/csv`.
+> - Frontend: as funções `exportJson`/`exportCsv` em `api/client.ts` e o componente
+>   `ExportMenu.tsx` (+ `ExportMenu.test.tsx`), **sem** nenhum import ativo nas páginas.
+>
+> **Para descongelar:** replugar o `<ExportMenu/>` no cabeçalho da `StatsPage`
+> (reintroduzindo os handlers `handleExport`/`handleExportCsv` e os estados
+> `exporting`/`exportingCsv`) ou um gatilho equivalente.
 
-### - [ ] Task 17 — 💡 [REFINAR] + implementar importação de dados
-**Objetivo:** reimportar um JSON exportado para restaurar/migrar, com validação de
-schema. **AMBOS**.
-**Guidance:** `[REFINAR]` a política (merge vs. substituir, IDs/duplicatas, versão do
-schema). Depois `POST /import/json` validando com Pydantic; UI com upload + confirmação
-(reusar `ConfirmDialog`).
-**Testes:** schema válido aplica; inválido rejeita; política de conflito respeitada.
-**Demo:** exportar, apagar algo, reimportar e ver os dados restaurados.
+### - [~] ~~Task 16 — Unificar os botões de export num dropdown "Exportar"~~
+> **Congelada** após a implementação. O dropdown `ExportMenu` chegou a ser construído e
+> testado, mas o botão foi **removido do cabeçalho das Estatísticas** por decisão do
+> usuário; no lugar dele, o seletor de período (`PeriodSelector`) passou para o
+> cabeçalho. O componente e seus testes ficam no repositório para quando a feature for
+> descongelada.
+
+**Objetivo (congelado):** substituir os dois botões soltos ("Exportar JSON" / "Exportar
+CSV") por um único botão "Exportar" que abre um menu com os formatos. **FRONT**.
+
+### - [~] ~~Task 17 — 💡 Implementar importação de dados~~
+> **Não será feita agora** (decisão do usuário). Segue a mesma sorte do resto da onda:
+> congelada para uma fase futura (ver [BACKLOG](../BACKLOG.md)).
+
+**Objetivo (adiado):** reimportar um JSON exportado para restaurar/migrar, com validação
+de schema. **AMBOS**.
 
 ---
 
@@ -324,7 +422,7 @@ nota, etc.). **AMBOS** se precisar de endpoint; senão **FRONT**.
 **Testes:** ordenação correta por critério.
 **Demo:** alternar entre ranking por nota e por consumo, com internacionais presentes.
 
-### - [ ] Task 19 — Wishlist
+### - [~] Task 19 — Wishlist
 **Objetivo:** marcar sabores que ainda quer experimentar. **AMBOS**.
 **Guidance:** flag de wishlist (em `Review` ou tabela própria — decidir na
 implementação, migração Alembic se precisar); toggle na UI + filtro "na wishlist";
