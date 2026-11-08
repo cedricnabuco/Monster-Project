@@ -101,6 +101,38 @@ Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
 ## 📦 Lotes de implementação (linha do tempo)
 
+### Lote 13 — Onda 7 do plano: metas e conquistas (gamificação)
+
+Sétima onda do [PLANO.md](./docs/PLANO.md). Entregou as **Tasks 20, 21 e 22**: catálogo
+de metas/badges, motor de progresso + endpoint + card na StatsPage, e persistência
+revogável da **data** de desbloqueio. Foi construída em duas fases (motor sem estado
+primeiro, persistência depois), ambas com testes verdes.
+
+- **Endpoint `GET /gamification`** — novo router fino `backend/app/routers/gamification.py`
+  montado na raiz (sem `/api`), retornando `GamificationOut { badges: BadgeOut[] }`
+  (`schemas.py`). Cada `BadgeOut` traz `id`, `title`, `description`, `category`
+  (`colecao`/`habito`/`curadoria`), `current`, `target`, `unlocked` e `unlocked_at`.
+- **Motor de gamificação** — `backend/app/gamification.py` (`evaluate_gamification`) deriva
+  o progresso dos dados a cada chamada: coleção (latas provadas, países, linhas
+  principais), hábito (consumos + `best_streak`) e curadoria (latas avaliadas / nota
+  máxima). Uma badge desbloqueia quando `current >= target` **e** `target > 0`; `target ==
+  0` (catálogo vazio) nunca desbloqueia nem divide por zero, e `current` é limitado ao
+  `target` no retorno.
+- **Tabela `badge_unlocks` (migração `0006_badge_unlocks`)** — persiste *quando* cada
+  badge foi conquistada (uma linha por badge, `badge_id` único + índice). Migração
+  batch-safe no padrão de `0005`, com `down_revision = 0005_background_image_and_hex_color`
+  e teste de migração real contra SQLite temporário (sobe cria a tabela, desce remove).
+- **Reconciliação revogável e idempotente** — a cada leitura, o motor reconcilia
+  `badge_unlocks` numa transação: insere `unlocked_at` ao conquistar, **apaga** o registro
+  quando a condição deixa de valer (revogação, inclusive para badges que saíram do
+  catálogo), e **nunca reescreve** a data enquanto a badge segue conquistada
+  (idempotência). Re-conquistar grava uma data nova.
+- **Card "Metas e conquistas" na StatsPage** — `frontend/src/components/GamificationCard.tsx`
+  agrupa as badges por categoria com barra de progresso; conquistadas destacadas,
+  bloqueadas esmaecidas. Conquistadas exibem a data `dd/MM/AAAA` (parse do dia como
+  meia-noite local, sem shift de UTC); bloqueadas não mostram data. Fetch único global na
+  StatsPage (não reage ao seletor de período) e a navbar continua com **4 abas**.
+
 ### Lote 12 — Onda 6 do plano: ranking internacional (botão toggle + alternância de critério)
 
 Sexta onda do [PLANO.md](./docs/PLANO.md). Entregou a **Task 18** (ranking internacional

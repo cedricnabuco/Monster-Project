@@ -83,7 +83,7 @@ describe('GamificationCard', () => {
     expect(screen.queryByText('Curadoria')).toBeNull()
   })
 
-  it('renders the unlock date when unlocked_at is present (FEAT-002 ready)', () => {
+  it('renders the unlock date (dd/MM/AAAA) from a full ISO unlocked_at', () => {
     render(
       <GamificationCard
         badges={[
@@ -91,11 +91,32 @@ describe('GamificationCard', () => {
             id: 'dated',
             title: 'Com Data',
             unlocked: true,
-            unlocked_at: '2026-03-06',
+            // The backend sends a full ISO UTC instant; only the day shows.
+            unlocked_at: '2026-03-06T12:34:56+00:00',
           }),
         ]}
       />,
     )
     expect(screen.getByText('06/03/2026')).toBeTruthy()
+  })
+
+  it('omits the unlock date for a locked badge (unlocked_at null)', () => {
+    render(
+      <GamificationCard
+        badges={[
+          badge({
+            id: 'locked',
+            title: 'Sem Data',
+            current: 0,
+            target: 10,
+            unlocked: false,
+            unlocked_at: null,
+          }),
+        ]}
+      />,
+    )
+    // Progress text is present but no dd/MM/AAAA date is rendered.
+    expect(screen.getByText('0/10')).toBeTruthy()
+    expect(screen.queryByText(/\d{2}\/\d{2}\/\d{4}/)).toBeNull()
   })
 })

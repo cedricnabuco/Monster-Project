@@ -11,11 +11,13 @@ const CATEGORY_ORDER: { key: string; label: string }[] = [
   { key: 'curadoria', label: 'Curadoria' },
 ]
 
-// Formata uma data ISO como dd/MM/AAAA, parseando como meia-noite local (sem
-// 'Z') para o rótulo bater com o dia local, sem shift de UTC. Em FEAT-002 o
-// backend passa a preencher unlocked_at; nesta fase ele chega sempre null.
+// Formata uma data de desbloqueio como dd/MM/AAAA. O backend envia unlocked_at
+// como ISO UTC completo (ex.: '2026-03-06T12:34:56+00:00'); tomamos só a parte
+// YYYY-MM-DD e a parseamos como meia-noite local (sem 'Z'), para o rótulo bater
+// com o dia local sem shift de UTC — como o formatDay de HighlightsCard.
 function formatUnlockedAt(iso: string): string {
-  const d = new Date(iso + 'T00:00:00')
+  const dayPart = iso.slice(0, 10)
+  const d = new Date(dayPart + 'T00:00:00')
   const dd = String(d.getDate()).padStart(2, '0')
   const mm = String(d.getMonth() + 1).padStart(2, '0')
   return `${dd}/${mm}/${d.getFullYear()}`

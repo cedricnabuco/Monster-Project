@@ -3,8 +3,10 @@
 Derives achievement *badges* directly from the stored data on every request —
 there is no persistence in this phase. A badge is ``unlocked`` when its
 ``current`` progress reaches a strictly positive ``target`` (``current >=
-target and target > 0``); ``unlocked_at`` is always ``None`` here (FEAT-002
-adds the persisted unlock instant).
+target and target > 0``). The unlock *date* (``unlocked_at``) is persisted in
+the ``badge_unlocks`` table and reconciled on every read by
+:func:`evaluate_gamification` (insert on earn, delete on revoke, never rewrite
+while still earned).
 
 Badge catalog (ids are stable slugs, grouped by ``category``):
 
@@ -32,10 +34,11 @@ null) com MAIS latas no catálogo, desempate estável por nome da linha.
 """
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
+from app.models import _utcnow
 
 # Number of "main" lines that get their own per-line collection badge.
 _MAIN_LINES = 5
@@ -112,8 +115,13 @@ def _make_badge(
     )
 
 
-def evaluate_gamification(db: Session) -> list[schemas.BadgeOut]:
-    """Compute every badge's progress from the current data (no persistence)."""
+def _compute_badges(db: Session) -> list[schemas.BadgeOut]:
+    """Compute every badge's progress from the current data (no persistence).
+
+    ``unlocked`` reflects the live rule (``current >= target and target > 0``)
+    and ``unlocked_at`` is ``None`` here — the persisted instant is attached by
+    :func:`evaluate_gamification` after reconciling against ``badge_unlocks``.
+    """
     badges: list[schemas.BadgeOut] = []
 
     # ── Coleção (fonte: Review.tried == true) ────────────────────────────
@@ -271,5 +279,60 @@ def evaluate_gamification(db: Session) -> list[schemas.BadgeOut]:
             target=1,
         )
     )
+
+    return badges
+
+
+def evaluate_gamification(db: Session) -> list[schemas.BadgeOut]:
+    """Compute every badge and reconcile its persisted unlock date.
+
+    The live progress is computed by :func:`_compute_badges`; this function then
+    reconciles the ``badge_unlocks`` table inside a single transaction so the
+    unlock *date* persists across requests:
+
+    1. Read all existing ``badge_unlocks`` rows into a ``badge_id -> row`` map.
+    2. For each badge now ``unlocked`` (``current >= target and target > 0``)
+       that has no row -> insert ``BadgeUnlock(badge_id, _utcnow())``.
+    3. For each existing row whose badge is no longer unlocked -> delete it
+       (revocation). This also covers rows for badges that dropped out of the
+       catalog (e.g. a per-line badge that is no longer a main line).
+    4. Commit once.
+
+    The returned ``BadgeOut`` objects carry ``unlocked_at`` from the reconciled
+    state (the row's instant when present, else ``None``). A row's
+    ``unlocked_at`` is never rewritten while the badge stays unlocked, so
+    repeated calls are idempotent; re-earning a revoked badge records a new
+    instant.
+    """
+    badges = _compute_badges(db)
+
+    existing = {
+        row.badge_id: row for row in db.execute(select(models.BadgeUnlock)).scalars()
+    }
+    unlocked_ids = {b.id for b in badges if b.unlocked}
+
+    # (insert) newly-earned badges without a persisted row.
+    for badge in badges:
+        if badge.unlocked and badge.id not in existing:
+            db.add(models.BadgeUnlock(badge_id=badge.id, unlocked_at=_utcnow()))
+
+    # (revoke) rows whose badge is no longer unlocked (or no longer exists).
+    stale_ids = [bid for bid in existing if bid not in unlocked_ids]
+    if stale_ids:
+        db.execute(
+            delete(models.BadgeUnlock).where(
+                models.BadgeUnlock.badge_id.in_(stale_ids)
+            )
+        )
+
+    db.commit()
+
+    # Re-read the reconciled state and stamp unlocked_at onto the output.
+    reconciled = {
+        row.badge_id: row.unlocked_at
+        for row in db.execute(select(models.BadgeUnlock)).scalars()
+    }
+    for badge in badges:
+        badge.unlocked_at = reconciled.get(badge.id)
 
     return badges

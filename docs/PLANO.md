@@ -447,32 +447,73 @@ conecta com a Task 6.
 
 ## 🌊 Onda 7 — Metas e conquistas (gamificação)
 
-### - [ ] Task 20 — [REFINAR] Catálogo de metas e regras de badges
+### - [x] Task 20 — [REFINAR] Catálogo de metas e regras de badges
 **Objetivo:** definir quais metas ("experimentar toda a linha Ultra") e quais
 conquistas/badges e suas regras. Sem código.
 **Entregável:** lista de metas e badges com a regra de cada uma e como o progresso é
 calculado.
 **Demo:** especificação aprovada de metas e badges.
 
-### - [ ] Task 21 — Metas
+**Catálogo aprovado** (ids são slugs estáveis; cada badge tem `current`/`target`
+e desbloqueia quando `current >= target` **e** `target > 0`; `target == 0` nunca
+desbloqueia — ex.: catálogo vazio). As badges são agrupadas em três categorias:
+
+- **Coleção** (fonte: `Review.tried == true`)
+  - `collection-first-sip` "Primeiro Gole" — target **1** (latas provadas).
+  - `collection-explorer` "Explorador" — target **10** (latas provadas).
+  - `collection-completionist` "Colecionador" — target **= nº de latas no
+    catálogo** (dinâmico; catálogo vazio ⇒ target 0, não aplicável).
+  - `collection-globetrotter` "Passaporte" — target **3** (`Monster.country`
+    distintos e não-nulos entre latas provadas).
+  - `collection-line-<slug>` "Linha {Nome} completa" — uma por **linha
+    principal**: current = latas provadas da linha, target = total de latas da
+    linha no catálogo. `<slug>` = nome da linha em minúsculas com espaços→hífen.
+    "Linhas principais" = as **5** linhas distintas (`Monster.line` ignorando
+    nulos) com mais latas no catálogo, desempate estável por nome.
+- **Hábito** (fonte: `ConsumptionLog` + sequências)
+  - `habit-logger` "Diário Ativo" — target **25** (total de consumos).
+  - `habit-centurion` "Centurião" — target **100** (total de consumos).
+  - `habit-streak-7` "Semana Cheia" — target **7** (usa `best_streak`).
+  - `habit-streak-30` "Mês de Fogo" — target **30** (usa `best_streak`).
+- **Curadoria** (fonte: `Review.stars`)
+  - `curation-critic` "Crítico" — target **10** (latas com `stars` não-nulo).
+  - `curation-perfectionist` "Nota Máxima" — target **1** (`stars == 7` em ≥1 lata).
+
+O progresso é **derivado dos dados** a cada chamada (motor sem estado); a **data**
+de desbloqueio é persistida na tabela `badge_unlocks` e reconciliada por requisição
+(insere ao conquistar, apaga ao revogar, nunca reescreve enquanto conquistada).
+
+### - [x] Task 21 — Metas
 **Objetivo:** implementar metas e progresso. **AMBOS**.
 **Guidance:** derivar progresso de reviews/logs (ex.: % da linha Ultra experimentada);
 endpoint de progresso + UI; migração só se precisar persistir metas customizadas.
 **Testes:** cálculo de progresso por meta.
 **Demo:** meta com barra de progresso avançando ao experimentar latas da linha.
 
-### - [ ] Task 22 — Conquistas / badges
+**Entregue:** motor `backend/app/gamification.py` (`evaluate_gamification`) +
+endpoint `GET /gamification` (`GamificationOut`/`BadgeOut`) + card "Metas e
+conquistas" na StatsPage, com barra de progresso por badge agrupada por categoria.
+
+### - [x] Task 22 — Conquistas / badges
 **Objetivo:** gamificação leve com badges concedidas por regras. **AMBOS**.
 **Guidance:** avaliar as regras da Task 20 sobre os dados; exibir badges
 conquistadas/bloqueadas; construir sobre a lógica de progresso da Task 21.
 **Testes:** concede badge quando a regra é satisfeita; não concede antes.
 **Demo:** desbloquear uma badge ao atingir a condição e vê-la destacada.
 
+**Entregue:** tabela `badge_unlocks` (migração `0006_badge_unlocks`) persistindo a
+**data** de desbloqueio, com reconciliação transacional **idempotente e revogável**
+no motor (conquistar grava `unlocked_at`; desfazer a condição apaga o registro;
+re-conquistar grava uma data nova). O card exibe `dd/MM/AAAA` nas conquistadas e
+nenhuma data nas bloqueadas.
+
 ---
 
 ## 🌊 Onda 8 — Extras de UX
 
-### - [ ] Task 23 — 💡 Tema claro/escuro
+### - [~] ~~Task 23 — 💡 Tema claro/escuro~~
+> **Não será feita** (decisão do usuário).
+
 **Objetivo:** alternância de tema respeitando a preferência do sistema (hoje só
 escuro). **FRONT**.
 **Guidance:** tokens de tema via Tailwind (classe `dark`); toggle persistido
@@ -480,7 +521,9 @@ escuro). **FRONT**.
 **Testes:** o toggle alterna a classe e persiste a escolha.
 **Demo:** alternar entre claro e escuro e recarregar mantendo a escolha.
 
-### - [ ] Task 24 — 💡 Tags nos registros do diário
+### - [~] ~~Task 24 — 💡 Tags nos registros do diário~~
+> **Não será feita** (decisão do usuário).
+
 **Objetivo:** marcar contexto ("academia", "madrugada", "estudo") e filtrar/estatísticas
 por tag. **AMBOS**.
 **Guidance:** tags em `ConsumptionLog` (lista; migração Alembic); UI de tags no registro
@@ -488,14 +531,18 @@ por tag. **AMBOS**.
 **Testes:** persistir/filtrar por tag + migração.
 **Demo:** adicionar tags a um registro e filtrar o diário por "academia".
 
-### - [ ] Task 25 — Comparador de dois Monsters
+### - [~] ~~Task 25 — Comparador de dois Monsters~~
+> **Não será feita** (decisão do usuário).
+
 **Objetivo:** dois Monsters lado a lado (nutrição, nota, consumo). **FRONT**.
 **Guidance:** seleção de duas latas e tabela/visão comparativa; reutilizar dados de
 `/monsters` e contagem de logs.
 **Testes:** render do comparativo com dois mocks.
 **Demo:** escolher duas latas e ver a comparação lado a lado.
 
-### - [ ] Task 26 — Alerta de cafeína (limite diário)
+### - [~] ~~Task 26 — Alerta de cafeína (limite diário)~~
+> **Não será feita** (decisão do usuário).
+
 **Objetivo:** aviso ao passar de um limite diário de cafeína. **FRONT**.
 **Guidance:** limite configurável (localStorage); banner/aviso quando o total do dia
 atual ultrapassar. **Não é conselho médico** — apenas aviso informativo.
@@ -509,7 +556,9 @@ atual ultrapassar. **Não é conselho médico** — apenas aviso informativo.
 **Testes:** persistir/ler local + migração.
 **Demo:** registrar um consumo com local e vê-lo na entrada do diário.
 
-### - [ ] Task 28 — 💡 Compartilhar card de review
+### - [~] ~~Task 28 — 💡 Compartilhar card de review~~
+> **Não será feita** (decisão do usuário).
+
 **Objetivo:** gerar uma imagem bonita da lata + nota para compartilhar. **FRONT**.
 **Guidance:** renderizar um card (reusa `background_image` + cor do pódio) e exportar
 como imagem (canvas / html-to-image); Web Share API quando disponível, com fallback de

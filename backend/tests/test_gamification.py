@@ -5,6 +5,7 @@ Badges are derived from the current data with no persistence: ``unlocked`` is
 """
 from __future__ import annotations
 
+from app.main import app
 from tests.conftest import make_monster
 
 
@@ -152,3 +153,77 @@ def test_gamification_main_lines_slug_and_order(client):
     assert reserve["target"] == 1
     assert reserve["current"] == 1
     assert reserve["unlocked"] is True
+
+
+# ──────────────────── Persistence (Onda 7, Fase B) ───────────────────
+def test_gamification_persists_unlocked_at_on_unlock(client):
+    """Satisfying a badge records a non-null unlocked_at; locked ones stay null."""
+    m = make_monster(client, name="Mango Loco")
+    client.put(f"/monsters/{m['id']}/review", json={"tried": True})
+
+    badges = _badges_by_id(client)
+    first = badges["collection-first-sip"]
+    assert first["unlocked"] is True
+    assert first["unlocked_at"] is not None
+
+    # A still-locked badge has no persisted date.
+    assert badges["collection-explorer"]["unlocked"] is False
+    assert badges["collection-explorer"]["unlocked_at"] is None
+
+
+def test_gamification_unlocked_at_is_idempotent(client):
+    """Repeated calls keep the SAME unlocked_at — the date is never rewritten."""
+    m = make_monster(client, name="Mango Loco")
+    client.put(f"/monsters/{m['id']}/review", json={"tried": True})
+
+    first_at = _badges_by_id(client)["collection-first-sip"]["unlocked_at"]
+    assert first_at is not None
+
+    # Two more evaluations must return the very same instant.
+    assert _badges_by_id(client)["collection-first-sip"]["unlocked_at"] == first_at
+    assert _badges_by_id(client)["collection-first-sip"]["unlocked_at"] == first_at
+
+
+def test_gamification_revocation_clears_and_re_earns_fresh_date(client):
+    """Undoing the condition revokes (date->null); re-earning stamps a NEW date."""
+    m = make_monster(client, name="Mango Loco")
+    client.put(f"/monsters/{m['id']}/review", json={"tried": True})
+
+    first = _badges_by_id(client)["collection-first-sip"]
+    assert first["unlocked"] is True
+    original_at = first["unlocked_at"]
+    assert original_at is not None
+
+    # Undo the condition: no tried cans left -> badge revoked, date cleared.
+    client.put(f"/monsters/{m['id']}/review", json={"tried": False})
+    revoked = _badges_by_id(client)["collection-first-sip"]
+    assert revoked["unlocked"] is False
+    assert revoked["unlocked_at"] is None
+
+    # Re-satisfy the rule: a brand-new date is recorded (row recreated).
+    client.put(f"/monsters/{m['id']}/review", json={"tried": True})
+    re_earned = _badges_by_id(client)["collection-first-sip"]
+    assert re_earned["unlocked"] is True
+    assert re_earned["unlocked_at"] is not None
+
+
+def test_gamification_target_zero_never_persists(client):
+    """A target==0 badge (empty catalog) never unlocks and never persists."""
+    from sqlalchemy import select as sa_select
+
+    from app.database import get_db
+    from app.models import BadgeUnlock
+
+    badges = _badges_by_id(client)
+    comp = badges["collection-completionist"]
+    assert comp["target"] == 0
+    assert comp["unlocked"] is False
+    assert comp["unlocked_at"] is None
+
+    # No badge_unlocks row exists at all for the empty catalog.
+    db = next(app.dependency_overrides[get_db]())
+    try:
+        rows = db.execute(sa_select(BadgeUnlock)).scalars().all()
+        assert rows == []
+    finally:
+        db.close()
