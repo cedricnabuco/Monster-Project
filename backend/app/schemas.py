@@ -236,6 +236,29 @@ class PeriodHighlights(BaseModel):
     international: list[MonsterRef] = []
 
 
+# ──────────────────────── Gamification (Onda 7) ─────────────────────
+class BadgeOut(BaseModel):
+    """A single gamification badge derived from the current data.
+
+    ``current``/``target`` drive the progress bar; ``unlocked`` is
+    ``current >= target and target > 0``. ``unlocked_at`` carries the unlock
+    instant once persistence lands (FEAT-002) and is ``None`` in this phase.
+    """
+
+    id: str
+    title: str
+    description: str
+    category: str
+    current: int
+    target: int
+    unlocked: bool
+    unlocked_at: UtcDatetime | None = None
+
+
+class GamificationOut(BaseModel):
+    badges: list[BadgeOut]
+
+
 # ──────────────────────────── Export ────────────────────────────
 class ExportBundle(BaseModel):
     model_config = ConfigDict(from_attributes=True)

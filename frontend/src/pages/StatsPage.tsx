@@ -12,17 +12,20 @@ import {
 import {
   getByMonster,
   getCaffeine,
+  getGamification,
   getHeatmap,
   getHighlights,
   getOverTime,
   getStatsSummary,
   getStreaks,
 } from '../api/client'
+import GamificationCard from '../components/GamificationCard'
 import HeatmapGrid from '../components/HeatmapGrid'
 import HighlightsCard from '../components/HighlightsCard'
 import PeriodSelector from '../components/PeriodSelector'
 import { ErrorState, Loading } from '../components/StateViews'
 import type {
+  BadgeOut,
   CaffeineByPeriod,
   ConsumptionByMonster,
   ConsumptionOverTimePoint,
@@ -87,6 +90,9 @@ export default function StatsPage() {
   const [heatmap, setHeatmap] = useState<HeatmapCell[]>([])
   // "Provados" and "Recorde de streak" are global by nature — fetched once.
   const [streaks, setStreaks] = useState<StreakInfo | null>(null)
+  // Gamification badges são globais (não reagem ao período) — fetch único.
+  const [badges, setBadges] = useState<BadgeOut[] | null>(null)
+  const [badgesError, setBadgesError] = useState<string | null>(null)
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -137,6 +143,21 @@ export default function StatsPage() {
       }
     }
     void loadGlobal()
+  }, [])
+
+  // Gamificação — carrega uma vez, independente do período (espelha streaks).
+  useEffect(() => {
+    async function loadGamification() {
+      try {
+        setBadgesError(null)
+        const data = await getGamification()
+        setBadges(data.badges)
+      } catch (err) {
+        console.error('Falha ao carregar metas e conquistas:', err)
+        setBadgesError('Não foi possível carregar as metas e conquistas.')
+      }
+    }
+    void loadGamification()
   }, [])
 
   const bucket = bucketFor(period)
@@ -270,6 +291,14 @@ export default function StatsPage() {
               <HeatmapGrid cells={heatmap} period={period} />
             )}
           </div>
+
+          {badgesError ? (
+            <ErrorState message={badgesError} />
+          ) : badges === null ? (
+            <Loading message="Carregando metas e conquistas…" />
+          ) : (
+            <GamificationCard badges={badges} />
+          )}
         </>
       )}
     </section>

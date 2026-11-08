@@ -9,6 +9,7 @@ import type {
   ConsumptionLogUpdate,
   ConsumptionOverTimePoint,
   ExportBundle,
+  GamificationOut,
   HeatmapCell,
   Monster,
   MonsterCreate,
@@ -185,5 +186,11 @@ export async function exportJson(): Promise<ExportBundle> {
 export async function exportCsv(): Promise<string> {
   // responseType 'text' keeps the CSV as a plain string (not parsed as JSON).
   const { data } = await api.get<string>('/export/csv', { responseType: 'text' })
+  return data
+}
+
+// ── Gamification (Onda 7) ─────────────────────────────────────────────────
+export async function getGamification(): Promise<GamificationOut> {
+  const { data } = await api.get<GamificationOut>('/gamification')
   return data
 }

@@ -161,3 +161,20 @@ export interface ExportBundle {
   reviews: Review[]
   logs: ConsumptionLog[]
 }
+
+// ── Gamification (Onda 7) ────────────────────────────────────────────────────
+export interface BadgeOut {
+  id: string
+  title: string
+  description: string
+  category: string
+  current: number
+  target: number
+  unlocked: boolean
+  // ISO datetime when the badge was unlocked, or null (null in Fase A).
+  unlocked_at: string | null
+}
+
+export interface GamificationOut {
+  badges: BadgeOut[]
+}
