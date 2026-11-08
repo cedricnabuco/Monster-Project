@@ -414,13 +414,26 @@ de schema. **AMBOS**.
 
 ## 🌊 Onda 6 — Ranking internacional e Wishlist
 
-### - [ ] Task 18 — Aba Ranking internacional
+### - [x] Task 18 — Aba Ranking internacional
 **Objetivo:** nova aba/visão de ranking incluindo as latas internacionais (por consumo,
 nota, etc.). **AMBOS** se precisar de endpoint; senão **FRONT**.
 **Guidance:** reusar o pódio data-driven (`background_image`/`color`); alternar critério
 (nota, consumo). Depende da Task 7.
 **Testes:** ordenação correta por critério.
 **Demo:** alternar entre ranking por nota e por consumo, com internacionais presentes.
+**Adendo:** a navbar mantém as **4 abas** originais (Catálogo, Ranking, Diário, Stats) e o
+ranking internacional virou um **botão toggle "Internacional"** dentro da própria
+`RankingPage`, ao lado do título "Ranking", espelhando o botão "Modo internacional" do
+catálogo (ícone de troféu azul à esquerda do texto). A partição por país usa a **mesma
+regra do catálogo** (`filterMonsters` com `mode` `national`/`international`;
+`country === 'Brasil'` é nacional, o resto — incluindo país nulo — é internacional), sem
+sobreposição entre os modos:
+- **Modo nacional** (default) — lista **apenas as latas nacionais** com a alternância de
+  critério (**Por nota** / **Por consumo**; no modo consumo cada lata mostra um selo com a
+  contagem).
+- **Modo internacional** — ao ativar o botão, lista **apenas as latas internacionais**,
+  **trava em "Por nota"** (o seletor de critério some) e não mostra selo de consumo. A
+  escolha de critério do modo nacional é preservada ao alternar de volta.
 
 ### - [~] Task 19 — Wishlist
 **Objetivo:** marcar sabores que ainda quer experimentar. **AMBOS**.

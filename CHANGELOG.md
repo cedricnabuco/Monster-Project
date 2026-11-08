@@ -101,6 +101,71 @@ Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
 ## 📦 Lotes de implementação (linha do tempo)
 
+### Lote 12 — Onda 6 do plano: ranking internacional (botão toggle + alternância de critério)
+
+Sexta onda do [PLANO.md](./docs/PLANO.md). Entregou a **Task 18** (ranking internacional
+com alternância de critério); a **Task 19 (Wishlist)** foi **descartada** por decisão do
+usuário e permanece marcada como `[~]` no plano. Toda a entrega é **front-end** — nenhum
+endpoint novo nem migração Alembic (as migrações seguem em `0005`).
+
+- **Ranking particiona o catálogo por país via toggle** — a `RankingPage` ganhou um botão
+  **"Internacional"** ao lado do título "Ranking", que alterna um modo `national`/
+  `international` usando a **mesma regra de país do catálogo** (`filterMonsters` com
+  `mode`; `country === 'Brasil'` é nacional, o resto — incluindo país nulo — é
+  internacional). No modo nacional a página lista **apenas as latas nacionais**; ao ativar
+  o toggle, **apenas as internacionais**. A navbar inferior continua com as **4 abas**
+  originais (Catálogo, Ranking, Diário, Stats) — não há aba dedicada.
+- **Alternância de critério no Ranking nacional (Task 18)** — a `RankingPage` ganhou um
+  seletor de dois botões segmentados ("Por nota" / "Por consumo") no topo, com
+  `aria-pressed` no botão ativo (mesmo padrão acessível dos toggles do catálogo). Default
+  **"Por nota"**, preservando o comportamento histórico do pódio. No modo "Por consumo",
+  cada lata exibe um selo discreto com a contagem de consumos (no pódio e na lista), na
+  cor da própria lata, para dar sentido à ordenação.
+- **Fonte de dados no cliente** — o ranking passou a carregar `listMonsters()` +
+  `listLogs()` (mesma fonte de verdade da `CatalogPage`) no lugar do endpoint
+  `getRanking()`, que só expunha latas avaliadas por estrelas e não carregava contagem de
+  consumo. Com o catálogo completo no cliente, o filtro por país e ambos os critérios
+  ficam deriváveis. `getRanking` em `api/client.ts` e o endpoint no backend **permanecem**
+  no repositório, apenas sem uso nesta página.
+- **Lógica de ordenação pura e reaproveitada** — novo util `utils/rankingSort.ts` com
+  `rankMonsters(monsters, logs, criterion)` e o tipo `RankingCriterion =
+  'rating' | 'consumption'`. Ele filtra a elegibilidade por modo (por nota → só latas com
+  `stars`; por consumo → só latas com ≥1 log) e **delega a comparação** a `sortMonsters`
+  de `catalogSort.ts` (`'stars'` / `'mostConsumed'`, com o mesmo desempate estável por
+  nome pt-BR e id). O pódio data-driven (`background_image`/`color`) foi **reutilizado**,
+  não recriado.
+- **Botão toggle "Internacional" dentro do Ranking (Task 18)** — espelhando o botão "Modo
+  internacional" do catálogo, a `RankingPage` exibe ao lado do título um botão com o ícone
+  de **troféu azul** (`assets/nav-icons/trofeu-azul.png`, `aria-hidden` à esquerda do
+  texto) e `aria-pressed` refletindo o modo ativo. No **modo internacional** o ranking
+  **trava em "Por nota"** — o seletor de critério some, a ordenação é sempre por estrelas
+  (`rankMonsters(..., 'rating')`) e não há selo de consumo (`consumptionCount={null}`); a
+  mensagem de vazio vira "Nenhum Monster internacional avaliado ainda.". O `criterion`
+  escolhido no modo nacional é preservado ao alternar de volta. O título permanece apenas
+  "Ranking" e a navbar volta às 4 abas (rota `/ranking-internacional`, aba e
+  `RankingInternacionalPage` **removidas**; o PNG `ranking-internacional.png` fica no disco
+  sem uso).
+- **PodiumCard extraído para componente compartilhado** — o pódio data-driven
+  (`background_image` + `color`) e seus helpers (`ConsumptionBadge`, `POSITION_SIZES`,
+  `BRAND_ACCENT`, `PHOTO_TEXT_SHADOW`) saíram de dentro da `RankingPage.tsx` para
+  `components/PodiumCard.tsx` e são importados de volta pela `RankingPage` — sem qualquer
+  mudança visual/comportamental no modo nacional. O componente é mantido mesmo após a
+  remoção da página dedicada, pois a `RankingPage` o usa nos dois modos.
+- **Escopo e verificação** — mudanças limitadas a `frontend/src`
+  (`pages/RankingPage.tsx`, novo `utils/rankingSort.ts`, novo
+  `components/PodiumCard.tsx`, `components/Layout.tsx`, `App.tsx`) mais os docs; a página
+  dedicada `pages/RankingInternacionalPage.tsx` e seu teste foram removidos nesta
+  iteração. Testes: `utils/rankingSort.test.ts` (8 casos: ordenação por nota/consumo,
+  internacional participando, desempate estável, elegibilidade cruzada e imutabilidade) e
+  `pages/RankingPage.test.tsx` (6 casos de fluxo: só nacionais por nota, só nacionais por
+  consumo, exclusão das internacionais no modo nacional, toggle para internacional
+  listando só internacionais, ausência do seletor de critério com ordem por nota no modo
+  internacional e reaparecimento do seletor ao voltar ao nacional). Verificação no
+  `frontend/`: `npm run test` (**128 passando**, 19 suites), `npm run lint` (0 erros; 3
+  warnings pré-existentes do baseline em `LogEntryForm`/`DiaryPage`) e `npm run build`
+  (ok). (Task 18 marcada como `[x]` no [PLANO.md](./docs/PLANO.md); Task 19 permanece
+  `[~]`.)
+
 ### Lote 11 — Onda 5 do plano: exportação implementada e depois CONGELADA ❄️
 
 Quinta onda do [PLANO.md](./docs/PLANO.md). Começou enxugada num refino (conteúdo do
