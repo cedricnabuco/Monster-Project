@@ -66,6 +66,6 @@ def make_monster(client: TestClient, **overrides) -> dict:
         "country": "USA",
     }
     payload.update(overrides)
-    resp = client.post("/monsters", json=payload)
+    resp = client.post("/api/monsters", json=payload)
     assert resp.status_code == 201, resp.text
     return resp.json()

@@ -86,7 +86,7 @@ Graças ao SQLAlchemy, o código é o mesmo nos dois ambientes — muda só a co
 ### Persistência, back-up e exportação
 
 - **Persistência:** banco PostgreSQL (ou SQLite em dev).
-- **Exportar dados:** endpoints `GET /export/json` e `GET /export/csv` com catálogo
+- **Exportar dados:** endpoints `GET /api/export/json` e `GET /api/export/csv` com catálogo
   (monsters), avaliações (reviews) e registros (logs).
 - **Back-up em nuvem:** (1) banco gerenciado com back-up automático e (2) dump
   periódico enviado para um storage de objetos. Se o celular for perdido, os dados
@@ -197,8 +197,11 @@ npm run dev                 # dev server em http://localhost:5173
 npm run build               # build de produção (gera o PWA em dist/)
 ```
 
-**`VITE_API_URL`** aponta para a API (padrão `http://localhost:8000`). Rode o backend
-antes para o frontend conseguir carregar os dados.
+**`VITE_API_URL`** aponta para a API, que é servida sob o prefixo `/api` (padrão
+`http://localhost:8000/api` para `vite dev` puro). Rode o backend antes para o
+frontend conseguir carregar os dados. Em produção/`vercel dev`, deixe a variável
+em branco: o cliente usa a base `/api` na mesma origem e o rewrite `/api/(.*)` do
+Vercel encaminha para o serviço de backend.
 
 ### 3. Tudo junto com Docker (backend + PostgreSQL)
 
@@ -216,7 +219,7 @@ docker compose up --build
 
 Para validar o arquivo de compose sem subir nada: `docker compose config`.
 O frontend continua rodando localmente com `npm run dev` apontando para
-`http://localhost:8000`.
+`http://localhost:8000/api` (a API é servida sob o prefixo `/api`).
 
 ---
 

@@ -80,7 +80,7 @@ CORS_ORIGINS=$corsJson
 "@
 Set-Content -Path (Join-Path $Backend '.env') -Value $backendEnv -Encoding UTF8
 
-$frontendEnv = "VITE_API_URL=http://$ip`:8000"
+$frontendEnv = "VITE_API_URL=http://$ip`:8000/api"
 Set-Content -Path (Join-Path $Frontend '.env') -Value $frontendEnv -Encoding UTF8
 
 Write-Host ".env gravados (backend + frontend)." -ForegroundColor Green

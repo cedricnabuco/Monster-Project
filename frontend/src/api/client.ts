@@ -18,10 +18,14 @@ import type {
   StreakInfo,
 } from '../types'
 
-// Backend uses a ROOT prefix (no "/api") — each router owns its path.
-// See FEAT-001 findings.
+// Backend is served under the "/api" prefix. In production (and under
+// `vercel dev`) the frontend and backend share one domain, so the default
+// base "/api" sends requests same-origin and the `/api/(.*)` rewrite forwards
+// them to the backend service. For plain `vite dev` outside `vercel dev`, set
+// VITE_API_URL to the local backend including the "/api" prefix
+// (e.g. http://localhost:8000/api) — see frontend/.env.example.
 export const API_BASE_URL: string =
-  import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+  import.meta.env.VITE_API_URL ?? '/api'
 
 export const api = axios.create({
   baseURL: API_BASE_URL,

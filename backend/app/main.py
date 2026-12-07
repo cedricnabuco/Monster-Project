@@ -1,7 +1,7 @@
 """FastAPI application entrypoint for the Monster Project."""
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
@@ -17,15 +17,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Routers are mounted at the ROOT prefix (no "/api"). Each router declares its
-# own prefix (/monsters, /logs, /stats, /export). Recorded for FEAT-002.
-app.include_router(monsters.router)
-app.include_router(reviews.router)
-app.include_router(logs.router)
-app.include_router(stats.router)
-app.include_router(export.router)
+# Everything is served under the "/api" prefix so the Vercel services rewrite
+# `/api/(.*)` -> backend forwards the full path (including "/api") straight to
+# these routes. Each router keeps its own sub-prefix (/monsters, /logs, ...),
+# which "/api" sits in front of: /api/monsters, /api/logs, /api/stats, etc.
+api = APIRouter(prefix="/api")
+
+api.include_router(monsters.router)
+api.include_router(reviews.router)
+api.include_router(logs.router)
+api.include_router(stats.router)
+api.include_router(export.router)
 
 
-@app.get("/health", tags=["health"])
+@api.get("/health", tags=["health"])
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+app.include_router(api)

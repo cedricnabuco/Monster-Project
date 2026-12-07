@@ -10,7 +10,7 @@ from tests.conftest import fresh_client, make_monster
 
 
 def test_health(client):
-    resp = client.get("/health")
+    resp = client.get("/api/health")
     assert resp.status_code == 200
     assert resp.json() == {"status": "ok"}
 
@@ -21,22 +21,22 @@ def test_monster_crud(client):
     assert created["name"] == "Mango Loco"
 
     # list
-    resp = client.get("/monsters")
+    resp = client.get("/api/monsters")
     assert resp.status_code == 200
     assert len(resp.json()) == 1
 
     # get
-    resp = client.get(f"/monsters/{monster_id}")
+    resp = client.get(f"/api/monsters/{monster_id}")
     assert resp.status_code == 200
     assert resp.json()["id"] == monster_id
 
     # patch
-    resp = client.patch(f"/monsters/{monster_id}", json={"color": "#FFFF00"})
+    resp = client.patch(f"/api/monsters/{monster_id}", json={"color": "#FFFF00"})
     assert resp.status_code == 200
     assert resp.json()["color"] == "#FFFF00"
 
     # missing
-    assert client.get("/monsters/9999").status_code == 404
+    assert client.get("/api/monsters/9999").status_code == 404
 
 
 def test_monster_color_hex_validation(client):
@@ -56,17 +56,17 @@ def test_monster_color_hex_validation(client):
     assert none_color["color"] is None
 
     # Rejects a Portuguese color name.
-    resp = client.post("/monsters", json={"name": "Nome Cor", "color": "Preto"})
+    resp = client.post("/api/monsters", json={"name": "Nome Cor", "color": "Preto"})
     assert resp.status_code == 422
 
     # Rejects 3-digit shorthand.
-    resp = client.post("/monsters", json={"name": "Short Hex", "color": "#f60"})
+    resp = client.post("/api/monsters", json={"name": "Short Hex", "color": "#f60"})
     assert resp.status_code == 422
 
     # PATCH is validated too.
     mid = created["id"]
-    assert client.patch(f"/monsters/{mid}", json={"color": "Verde"}).status_code == 422
-    assert client.patch(f"/monsters/{mid}", json={"color": "#00ff00"}).status_code == 200
+    assert client.patch(f"/api/monsters/{mid}", json={"color": "Verde"}).status_code == 422
+    assert client.patch(f"/api/monsters/{mid}", json={"color": "#00ff00"}).status_code == 200
 
 
 def test_monster_background_image_round_trips(client):
@@ -79,14 +79,14 @@ def test_monster_background_image_round_trips(client):
     assert created["background_image"] == "/images/monsters/mango-loco/bg.jpg"
 
     mid = created["id"]
-    resp = client.patch(f"/monsters/{mid}", json={"background_image": None})
+    resp = client.patch(f"/api/monsters/{mid}", json={"background_image": None})
     assert resp.status_code == 200
     assert resp.json()["background_image"] is None
 
 
 def test_duplicate_monster_name_conflict(client):
     make_monster(client, name="Ultra White")
-    resp = client.post("/monsters", json={"name": "Ultra White"})
+    resp = client.post("/api/monsters", json={"name": "Ultra White"})
     assert resp.status_code == 409
 
 
@@ -95,23 +95,23 @@ def test_review_upsert_and_stars_validation(client):
     mid = monster["id"]
 
     # reject out-of-range stars (valid range is 1..7)
-    assert client.put(f"/monsters/{mid}/review", json={"stars": 8}).status_code == 422
-    assert client.put(f"/monsters/{mid}/review", json={"stars": 0}).status_code == 422
+    assert client.put(f"/api/monsters/{mid}/review", json={"stars": 8}).status_code == 422
+    assert client.put(f"/api/monsters/{mid}/review", json={"stars": 0}).status_code == 422
 
     # create
     resp = client.put(
-        f"/monsters/{mid}/review", json={"tried": True, "stars": 7, "note": "great"}
+        f"/api/monsters/{mid}/review", json={"tried": True, "stars": 7, "note": "great"}
     )
     assert resp.status_code == 200
     assert resp.json()["stars"] == 7
 
     # update (upsert, still 1:1)
-    resp = client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 2})
+    resp = client.put(f"/api/monsters/{mid}/review", json={"tried": True, "stars": 2})
     assert resp.status_code == 200
     assert resp.json()["stars"] == 2
 
     # fetched review
-    resp = client.get(f"/monsters/{mid}/review")
+    resp = client.get(f"/api/monsters/{mid}/review")
     assert resp.status_code == 200
     assert resp.json()["stars"] == 2
 
@@ -124,15 +124,15 @@ def test_consumption_logs_ordering(client):
     newer = datetime(2024, 1, 2, 8, 0, tzinfo=timezone.utc)
 
     client.post(
-        "/logs",
+        "/api/logs",
         json={"monster_id": mid, "situation": "morning", "consumed_at": older.isoformat()},
     )
     client.post(
-        "/logs",
+        "/api/logs",
         json={"monster_id": mid, "situation": "gym", "consumed_at": newer.isoformat()},
     )
 
-    resp = client.get("/logs")
+    resp = client.get("/api/logs")
     assert resp.status_code == 200
     logs = resp.json()
     assert len(logs) == 2
@@ -141,7 +141,7 @@ def test_consumption_logs_ordering(client):
     assert logs[1]["situation"] == "morning"
 
     # unknown monster rejected
-    assert client.post("/logs", json={"monster_id": 9999}).status_code == 404
+    assert client.post("/api/logs", json={"monster_id": 9999}).status_code == 404
 
 
 def test_ranking_order(client):
@@ -149,11 +149,11 @@ def test_ranking_order(client):
     b = make_monster(client, name="B")
     c = make_monster(client, name="C-untried")
 
-    client.put(f"/monsters/{a['id']}/review", json={"tried": True, "stars": 4})
-    client.put(f"/monsters/{b['id']}/review", json={"tried": True, "stars": 7})
+    client.put(f"/api/monsters/{a['id']}/review", json={"tried": True, "stars": 4})
+    client.put(f"/api/monsters/{b['id']}/review", json={"tried": True, "stars": 7})
     # c has no review -> excluded from ranking
 
-    resp = client.get("/monsters/ranking")
+    resp = client.get("/api/monsters/ranking")
     assert resp.status_code == 200
     ranking = resp.json()
     assert [m["name"] for m in ranking] == ["B", "A"]
@@ -162,12 +162,12 @@ def test_ranking_order(client):
 def test_stats_summary(client):
     monster = make_monster(client, caffeine_mg=160, volume_ml=473)
     mid = monster["id"]
-    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 4})
+    client.put(f"/api/monsters/{mid}/review", json={"tried": True, "stars": 4})
     # One log overrides the volume, the other falls back to the monster default.
-    client.post("/logs", json={"monster_id": mid, "situation": "x", "volume_ml": 500})
-    client.post("/logs", json={"monster_id": mid, "situation": "y"})
+    client.post("/api/logs", json={"monster_id": mid, "situation": "x", "volume_ml": 500})
+    client.post("/api/logs", json={"monster_id": mid, "situation": "y"})
 
-    resp = client.get("/stats/summary")
+    resp = client.get("/api/stats/summary")
     assert resp.status_code == 200
     data = resp.json()
     assert data["total_monsters"] == 1
@@ -185,9 +185,9 @@ def test_stats_total_volume_fallback_to_zero(client):
     """A monster with no volume_ml and a log with no override contributes 0."""
     monster = make_monster(client)  # make_monster sends no volume_ml -> null
     mid = monster["id"]
-    client.post("/logs", json={"monster_id": mid, "situation": "x"})
+    client.post("/api/logs", json={"monster_id": mid, "situation": "x"})
 
-    data = client.get("/stats/summary").json()
+    data = client.get("/api/stats/summary").json()
     assert data["total_volume_ml"] == 0
 
 
@@ -199,11 +199,11 @@ def test_streaks_two_consecutive_days(client):
     yesterday = today - timedelta(days=1)
 
     client.post(
-        "/logs", json={"monster_id": mid, "consumed_at": yesterday.isoformat()}
+        "/api/logs", json={"monster_id": mid, "consumed_at": yesterday.isoformat()}
     )
-    client.post("/logs", json={"monster_id": mid, "consumed_at": today.isoformat()})
+    client.post("/api/logs", json={"monster_id": mid, "consumed_at": today.isoformat()})
 
-    resp = client.get("/stats/streaks")
+    resp = client.get("/api/stats/streaks")
     assert resp.status_code == 200
     data = resp.json()
     assert data["current_streak"] == 2
@@ -214,25 +214,25 @@ def test_stats_by_monster_and_over_time_and_caffeine(client):
     monster = make_monster(client, caffeine_mg=150)
     mid = monster["id"]
     stamp = datetime(2024, 3, 1, 9, 0, tzinfo=timezone.utc)
-    client.post("/logs", json={"monster_id": mid, "consumed_at": stamp.isoformat()})
+    client.post("/api/logs", json={"monster_id": mid, "consumed_at": stamp.isoformat()})
 
-    by_monster = client.get("/stats/by-monster").json()
+    by_monster = client.get("/api/stats/by-monster").json()
     assert by_monster[0]["count"] == 1
 
-    over_time = client.get("/stats/over-time").json()
+    over_time = client.get("/api/stats/over-time").json()
     assert over_time[0]["count"] == 1
 
-    caffeine = client.get("/stats/caffeine").json()
+    caffeine = client.get("/api/stats/caffeine").json()
     assert caffeine[0]["caffeine_mg"] == 150
 
 
 def test_export_json(client):
     monster = make_monster(client)
     mid = monster["id"]
-    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 6})
-    client.post("/logs", json={"monster_id": mid, "situation": "test"})
+    client.put(f"/api/monsters/{mid}/review", json={"tried": True, "stars": 6})
+    client.post("/api/logs", json={"monster_id": mid, "situation": "test"})
 
-    resp = client.get("/export/json")
+    resp = client.get("/api/export/json")
     assert resp.status_code == 200
     bundle = resp.json()
     assert "exported_at" in bundle
@@ -251,10 +251,10 @@ def test_streak_counts_multiple_consumptions_per_day(client):
 
     # 3 consumptions today, 1 yesterday -> window total = 4.
     for _ in range(3):
-        client.post("/logs", json={"monster_id": mid, "consumed_at": today.isoformat()})
-    client.post("/logs", json={"monster_id": mid, "consumed_at": yesterday.isoformat()})
+        client.post("/api/logs", json={"monster_id": mid, "consumed_at": today.isoformat()})
+    client.post("/api/logs", json={"monster_id": mid, "consumed_at": yesterday.isoformat()})
 
-    data = client.get("/stats/streaks").json()
+    data = client.get("/api/stats/streaks").json()
     assert data["current_streak"] == 4
     assert data["best_streak"] == 4
 
@@ -268,14 +268,14 @@ def test_streak_empty_day_breaks_sequence(client):
     # today: 1 consumption; a gap day with none; three days ago: 2 consumptions.
     three_days_ago = today - timedelta(days=3)
 
-    client.post("/logs", json={"monster_id": mid, "consumed_at": today.isoformat()})
+    client.post("/api/logs", json={"monster_id": mid, "consumed_at": today.isoformat()})
     for _ in range(2):
         client.post(
-            "/logs",
+            "/api/logs",
             json={"monster_id": mid, "consumed_at": three_days_ago.isoformat()},
         )
 
-    data = client.get("/stats/streaks").json()
+    data = client.get("/api/stats/streaks").json()
     # Current window is only today (yesterday is empty) -> 1.
     assert data["current_streak"] == 1
     # Best window is the isolated earlier day with 2 consumptions.
@@ -289,9 +289,9 @@ def test_streak_current_zero_when_gap_too_large(client):
 
     old = datetime.now(timezone.utc) - timedelta(days=5)
     for _ in range(2):
-        client.post("/logs", json={"monster_id": mid, "consumed_at": old.isoformat()})
+        client.post("/api/logs", json={"monster_id": mid, "consumed_at": old.isoformat()})
 
-    data = client.get("/stats/streaks").json()
+    data = client.get("/api/stats/streaks").json()
     assert data["current_streak"] == 0
     # Best still reflects the historic window (2 consumptions in one day).
     assert data["best_streak"] == 2
@@ -299,7 +299,7 @@ def test_streak_current_zero_when_gap_too_large(client):
 
 def test_streaks_empty(client):
     """No logs -> both streaks are zero."""
-    data = client.get("/stats/streaks").json()
+    data = client.get("/api/stats/streaks").json()
     assert data["current_streak"] == 0
     assert data["best_streak"] == 0
 
@@ -315,12 +315,12 @@ def test_local_day_grouping_for_late_night_brt(client):
 
     # 01:30 UTC on 2024-03-02 == 22:30 on 2024-03-01 in BRT (UTC-3).
     utc_stamp = datetime(2024, 3, 2, 1, 30, tzinfo=timezone.utc)
-    client.post("/logs", json={"monster_id": mid, "consumed_at": utc_stamp.isoformat()})
+    client.post("/api/logs", json={"monster_id": mid, "consumed_at": utc_stamp.isoformat()})
 
-    over_time = client.get("/stats/over-time").json()
+    over_time = client.get("/api/stats/over-time").json()
     assert over_time[0]["day"] == "2024-03-01"
 
-    caffeine = client.get("/stats/caffeine").json()
+    caffeine = client.get("/api/stats/caffeine").json()
     assert caffeine[0]["day"] == "2024-03-01"
     assert caffeine[0]["caffeine_mg"] == 150
 
@@ -328,10 +328,10 @@ def test_local_day_grouping_for_late_night_brt(client):
 def test_export_csv(client):
     monster = make_monster(client, name="CSV Monster")
     mid = monster["id"]
-    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 6, "note": "ok"})
-    client.post("/logs", json={"monster_id": mid, "situation": "test"})
+    client.put(f"/api/monsters/{mid}/review", json={"tried": True, "stars": 6, "note": "ok"})
+    client.post("/api/logs", json={"monster_id": mid, "situation": "test"})
 
-    resp = client.get("/export/csv")
+    resp = client.get("/api/export/csv")
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("text/csv")
     body = resp.text
@@ -348,7 +348,7 @@ def test_export_csv(client):
 def _create_log(client, monster_id, **overrides) -> dict:
     payload = {"monster_id": monster_id, "situation": "orig"}
     payload.update(overrides)
-    resp = client.post("/logs", json=payload)
+    resp = client.post("/api/logs", json=payload)
     assert resp.status_code == 201, resp.text
     return resp.json()
 
@@ -358,14 +358,14 @@ def test_patch_log_updates_fields(client):
     monster = make_monster(client)
     log = _create_log(client, monster["id"], situation="before")
 
-    resp = client.patch(f"/logs/{log['id']}", json={"situation": "after"})
+    resp = client.patch(f"/api/logs/{log['id']}", json={"situation": "after"})
     assert resp.status_code == 200
     assert resp.json()["situation"] == "after"
 
 
 def test_patch_log_missing_id(client):
     """10.1 — PATCH on an unknown log id returns 404."""
-    resp = client.patch("/logs/9999", json={"situation": "x"})
+    resp = client.patch("/api/logs/9999", json={"situation": "x"})
     assert resp.status_code == 404
     assert resp.json()["detail"] == "Log not found"
 
@@ -376,7 +376,7 @@ def test_patch_log_changes_monster(client):
     b = make_monster(client, name="B")
     log = _create_log(client, a["id"])
 
-    resp = client.patch(f"/logs/{log['id']}", json={"monster_id": b["id"]})
+    resp = client.patch(f"/api/logs/{log['id']}", json={"monster_id": b["id"]})
     assert resp.status_code == 200
     assert resp.json()["monster_id"] == b["id"]
 
@@ -386,7 +386,7 @@ def test_patch_log_clears_situation(client):
     monster = make_monster(client)
     log = _create_log(client, monster["id"], situation="something")
 
-    resp = client.patch(f"/logs/{log['id']}", json={"situation": None})
+    resp = client.patch(f"/api/logs/{log['id']}", json={"situation": None})
     assert resp.status_code == 200
     assert resp.json()["situation"] is None
 
@@ -399,13 +399,13 @@ def test_create_log_volume_override_round_trips(client):
     # With an explicit override.
     with_override = _create_log(client, mid, volume_ml=500)
     assert with_override["volume_ml"] == 500
-    fetched = next(l for l in client.get("/logs").json() if l["id"] == with_override["id"])
+    fetched = next(l for l in client.get("/api/logs").json() if l["id"] == with_override["id"])
     assert fetched["volume_ml"] == 500
 
     # Without an override -> null (falls back to the monster default elsewhere).
     without = _create_log(client, mid)
     assert without["volume_ml"] is None
-    fetched = next(l for l in client.get("/logs").json() if l["id"] == without["id"])
+    fetched = next(l for l in client.get("/api/logs").json() if l["id"] == without["id"])
     assert fetched["volume_ml"] is None
 
 
@@ -415,7 +415,7 @@ def test_patch_log_clears_volume_ml(client):
     log = _create_log(client, monster["id"], volume_ml=500)
     assert log["volume_ml"] == 500
 
-    resp = client.patch(f"/logs/{log['id']}", json={"volume_ml": None})
+    resp = client.patch(f"/api/logs/{log['id']}", json={"volume_ml": None})
     assert resp.status_code == 200
     assert resp.json()["volume_ml"] is None
 
@@ -425,9 +425,9 @@ def test_patch_log_negative_volume_rejected(client):
     monster = make_monster(client, volume_ml=473)
     log = _create_log(client, monster["id"], volume_ml=500)
 
-    resp = client.patch(f"/logs/{log['id']}", json={"volume_ml": -1})
+    resp = client.patch(f"/api/logs/{log['id']}", json={"volume_ml": -1})
     assert resp.status_code == 422
-    assert client.get("/logs").json()[0]["volume_ml"] == 500
+    assert client.get("/api/logs").json()[0]["volume_ml"] == 500
 
 
 def test_patch_log_unknown_monster_leaves_unchanged(client):
@@ -435,11 +435,11 @@ def test_patch_log_unknown_monster_leaves_unchanged(client):
     monster = make_monster(client)
     log = _create_log(client, monster["id"], situation="keep")
 
-    resp = client.patch(f"/logs/{log['id']}", json={"monster_id": 9999})
+    resp = client.patch(f"/api/logs/{log['id']}", json={"monster_id": 9999})
     assert resp.status_code == 404
     assert resp.json()["detail"] == "Monster not found"
 
-    fetched = client.get("/logs").json()[0]
+    fetched = client.get("/api/logs").json()[0]
     assert fetched["monster_id"] == monster["id"]
     assert fetched["situation"] == "keep"
 
@@ -449,9 +449,9 @@ def test_patch_log_situation_too_long(client):
     monster = make_monster(client)
     log = _create_log(client, monster["id"], situation="keep")
 
-    resp = client.patch(f"/logs/{log['id']}", json={"situation": "x" * 501})
+    resp = client.patch(f"/api/logs/{log['id']}", json={"situation": "x" * 501})
     assert resp.status_code == 422
-    assert client.get("/logs").json()[0]["situation"] == "keep"
+    assert client.get("/api/logs").json()[0]["situation"] == "keep"
 
 
 def test_delete_log(client):
@@ -459,36 +459,36 @@ def test_delete_log(client):
     monster = make_monster(client)
     log = _create_log(client, monster["id"])
 
-    resp = client.delete(f"/logs/{log['id']}")
+    resp = client.delete(f"/api/logs/{log['id']}")
     assert resp.status_code == 204
-    assert client.get("/logs").json() == []
+    assert client.get("/api/logs").json() == []
 
-    assert client.delete(f"/logs/{log['id']}").status_code == 404
+    assert client.delete(f"/api/logs/{log['id']}").status_code == 404
 
 
 def test_delete_monster_status(client):
     """10.3 — DELETE monster → 204; missing → 404; non-integer → 422."""
     monster = make_monster(client)
-    assert client.delete(f"/monsters/{monster['id']}").status_code == 204
-    assert client.delete(f"/monsters/{monster['id']}").status_code == 404
-    assert client.delete("/monsters/not-an-int").status_code == 422
+    assert client.delete(f"/api/monsters/{monster['id']}").status_code == 204
+    assert client.delete(f"/api/monsters/{monster['id']}").status_code == 404
+    assert client.delete("/api/monsters/not-an-int").status_code == 422
 
 
 def test_delete_monster_cascade(client):
     """10.4 — Deleting a monster cascades its review and logs."""
     monster = make_monster(client)
     mid = monster["id"]
-    client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 4})
+    client.put(f"/api/monsters/{mid}/review", json={"tried": True, "stars": 4})
     _create_log(client, mid)
 
-    assert client.delete(f"/monsters/{mid}").status_code == 204
+    assert client.delete(f"/api/monsters/{mid}").status_code == 204
 
     # GET /monsters excludes it
-    assert all(m["id"] != mid for m in client.get("/monsters").json())
+    assert all(m["id"] != mid for m in client.get("/api/monsters").json())
     # GET /logs returns none of its logs
-    assert all(log["monster_id"] != mid for log in client.get("/logs").json())
+    assert all(log["monster_id"] != mid for log in client.get("/api/logs").json())
     # the review is gone
-    assert client.get(f"/monsters/{mid}/review").status_code == 404
+    assert client.get(f"/api/monsters/{mid}/review").status_code == 404
 
 
 def test_review_stars_boundaries(client):
@@ -496,10 +496,10 @@ def test_review_stars_boundaries(client):
     monster = make_monster(client)
     mid = monster["id"]
 
-    assert client.put(f"/monsters/{mid}/review", json={"stars": 1}).status_code == 200
-    assert client.put(f"/monsters/{mid}/review", json={"stars": 7}).status_code == 200
-    assert client.put(f"/monsters/{mid}/review", json={"stars": 0}).status_code == 422
-    assert client.put(f"/monsters/{mid}/review", json={"stars": 8}).status_code == 422
+    assert client.put(f"/api/monsters/{mid}/review", json={"stars": 1}).status_code == 200
+    assert client.put(f"/api/monsters/{mid}/review", json={"stars": 7}).status_code == 200
+    assert client.put(f"/api/monsters/{mid}/review", json={"stars": 0}).status_code == 422
+    assert client.put(f"/api/monsters/{mid}/review", json={"stars": 8}).status_code == 422
 
 
 def test_stats_by_week(client):
@@ -511,9 +511,9 @@ def test_stats_by_week(client):
         "2024-01-10T15:00:00Z",
         "2024-01-15T15:00:00Z",
     ):
-        client.post("/logs", json={"monster_id": mid, "consumed_at": stamp})
+        client.post("/api/logs", json={"monster_id": mid, "consumed_at": stamp})
 
-    resp = client.get("/stats/by-week")
+    resp = client.get("/api/stats/by-week")
     assert resp.status_code == 200
     assert resp.json() == [
         {"week_start_date": "2024-01-08", "count": 2},
@@ -523,7 +523,7 @@ def test_stats_by_week(client):
 
 def test_stats_by_week_empty(client):
     """GET /stats/by-week returns [] when there are no logs."""
-    assert client.get("/stats/by-week").json() == []
+    assert client.get("/api/stats/by-week").json() == []
 
 
 # ─────────────── seven-star-rating property & edge tests ───────────────
@@ -554,12 +554,12 @@ def test_prop_review_persistence_round_trip(stars):
         mid = make_monster(client)["id"]
 
         put = client.put(
-            f"/monsters/{mid}/review", json={"tried": True, "stars": stars}
+            f"/api/monsters/{mid}/review", json={"tried": True, "stars": stars}
         )
         assert put.status_code == 200, put.text
         assert put.json()["stars"] == stars
 
-        got = client.get(f"/monsters/{mid}/review")
+        got = client.get(f"/api/monsters/{mid}/review")
         assert got.status_code == 200
         assert got.json()["stars"] == stars
 
@@ -580,11 +580,11 @@ def test_prop_review_rejects_out_of_range(stars):
     with fresh_client() as client:
         mid = make_monster(client)["id"]
 
-        resp = client.put(f"/monsters/{mid}/review", json={"stars": stars})
+        resp = client.put(f"/api/monsters/{mid}/review", json={"stars": stars})
         assert resp.status_code == 422
 
         # Nothing persisted: no review exists for this monster.
-        assert client.get(f"/monsters/{mid}/review").status_code == 404
+        assert client.get(f"/api/monsters/{mid}/review").status_code == 404
 
 
 @_PBT_SETTINGS
@@ -605,12 +605,12 @@ def test_prop_stats_average_is_direct_mean(star_values):
         for i, stars in enumerate(star_values):
             mid = make_monster(client, name=f"M{i}")["id"]
             put = client.put(
-                f"/monsters/{mid}/review", json={"tried": True, "stars": stars}
+                f"/api/monsters/{mid}/review", json={"tried": True, "stars": stars}
             )
             assert put.status_code == 200, put.text
 
         expected = round(sum(star_values) / len(star_values), 2)
-        data = client.get("/stats/summary").json()
+        data = client.get("/api/stats/summary").json()
         assert data["average_stars"] == expected
 
 
@@ -635,14 +635,14 @@ def test_prop_ranking_order_non_increasing_unrated_last(rated, unrated_count):
         for i, stars in enumerate(rated):
             mid = make_monster(client, name=f"Rated{i:02d}")["id"]
             client.put(
-                f"/monsters/{mid}/review", json={"tried": True, "stars": stars}
+                f"/api/monsters/{mid}/review", json={"tried": True, "stars": stars}
             )
         for j in range(unrated_count):
             mid = make_monster(client, name=f"Unrated{j:02d}")["id"]
             # Tried but no stars -> appears in ranking but unrated.
-            client.put(f"/monsters/{mid}/review", json={"tried": True})
+            client.put(f"/api/monsters/{mid}/review", json={"tried": True})
 
-        ranking = client.get("/monsters/ranking").json()
+        ranking = client.get("/api/monsters/ranking").json()
         stars_seq = [m["review"]["stars"] for m in ranking]
 
         # The rated monsters (non-null) form a non-increasing prefix.
@@ -664,10 +664,10 @@ def test_review_rejects_non_integer_stars(client):
     monster = make_monster(client)
     mid = monster["id"]
 
-    resp = client.put(f"/monsters/{mid}/review", json={"tried": True, "stars": 2.5})
+    resp = client.put(f"/api/monsters/{mid}/review", json={"tried": True, "stars": 2.5})
     assert resp.status_code == 422
     # Nothing persisted.
-    assert client.get(f"/monsters/{mid}/review").status_code == 404
+    assert client.get(f"/api/monsters/{mid}/review").status_code == 404
 
 
 def test_review_extreme_stars_accepted(client):
@@ -678,10 +678,10 @@ def test_review_extreme_stars_accepted(client):
     low = make_monster(client, name="Low")["id"]
     high = make_monster(client, name="High")["id"]
 
-    r1 = client.put(f"/monsters/{low}/review", json={"tried": True, "stars": 1})
+    r1 = client.put(f"/api/monsters/{low}/review", json={"tried": True, "stars": 1})
     assert r1.status_code == 200
     assert r1.json()["stars"] == 1
 
-    r7 = client.put(f"/monsters/{high}/review", json={"tried": True, "stars": 7})
+    r7 = client.put(f"/api/monsters/{high}/review", json={"tried": True, "stars": 7})
     assert r7.status_code == 200
     assert r7.json()["stars"] == 7
