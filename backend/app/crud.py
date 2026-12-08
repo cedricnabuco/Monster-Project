@@ -11,7 +11,7 @@ from app.config import settings
 
 
 # ──────────────────────── Timezone helpers ───────────────────────
-def _local_day_column():
+def _local_day_column(db: Session):
     """SQL expression for the *local* calendar day of ``consumed_at``.
 
     Timestamps are stored in UTC. We shift them by the configured offset
@@ -19,7 +19,11 @@ def _local_day_column():
     backend groups logs by the same local calendar day as the diary UI.
 
     The expression is dialect-aware so it yields the same local calendar day
-    on both engines the project targets:
+    on both engines the project targets. The dialect is read from the live
+    session (``db.bind.dialect.name``) rather than from ``settings`` so the
+    SQL always matches the engine actually executing the query — in tests the
+    session is overridden to an in-memory SQLite engine regardless of the
+    ``DATABASE_URL`` the process was started with.
 
     - **SQLite:** ``func.date(consumed_at, '<offset> minutes')`` uses SQLite's
       native date modifier (e.g. ``'-180 minutes'``).
@@ -32,7 +36,7 @@ def _local_day_column():
     """
     offset = settings.LOCAL_DAY_OFFSET_MINUTES
     col = models.ConsumptionLog.consumed_at
-    if settings.DATABASE_URL.startswith("sqlite"):
+    if db.bind.dialect.name == "sqlite":
         return func.date(col, f"{offset} minutes")
     return func.date(col + func.make_interval(0, 0, 0, 0, 0, offset))
 
@@ -280,7 +284,7 @@ def consumption_by_monster(db: Session) -> list[schemas.ConsumptionByMonster]:
 
 
 def consumption_over_time(db: Session) -> list[schemas.ConsumptionOverTime]:
-    day_col = _local_day_column()
+    day_col = _local_day_column(db)
     rows = db.execute(
         select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
         .group_by(day_col)
@@ -292,7 +296,7 @@ def consumption_over_time(db: Session) -> list[schemas.ConsumptionOverTime]:
 
 
 def caffeine_by_period(db: Session) -> list[schemas.CaffeineByPeriod]:
-    day_col = _local_day_column()
+    day_col = _local_day_column(db)
     rows = db.execute(
         select(
             day_col.label("day"),
@@ -315,7 +319,7 @@ def consumption_by_week(db: Session) -> list[schemas.ConsumptionByWeek]:
     then bucketed into ISO weeks in pure Python so the result is identical on
     SQLite and Postgres. Returned ascending by ``week_start_date``.
     """
-    day_col = _local_day_column()
+    day_col = _local_day_column(db)
     rows = db.execute(
         select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
         .group_by(day_col)
@@ -339,7 +343,7 @@ def streaks(db: Session) -> schemas.StreakInfo:
     with 3 consumptions contributes 3. A calendar day with no consumption
     breaks the streak. Both ``current`` and ``best`` follow this rule.
     """
-    day_col = _local_day_column()
+    day_col = _local_day_column(db)
     rows = db.execute(
         select(day_col.label("day"), func.count(models.ConsumptionLog.id).label("cnt"))
         .group_by(day_col)
