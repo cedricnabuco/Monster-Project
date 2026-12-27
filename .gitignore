@@ -34,3 +34,7 @@ exports/
 .kiro/
 .worktrees/
 .agents/
+# Vercel
+.vercel/
+.env.local
+.env.*.local
