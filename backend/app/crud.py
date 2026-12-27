@@ -114,12 +114,20 @@ def _period_filter(db: Session, period: str):
 
     Returns ``None`` for ``all`` (no restriction). The comparison is done on the
     dialect-aware local-day expression so it matches the diary's day grouping.
+
+    The bounds are bound as Python ``date`` objects, not ISO strings. On
+    Postgres ``_local_day_column`` yields a real ``date``, and comparing it
+    against a ``date`` parameter uses the native ``date <= date`` operator; a
+    string literal would raise ``operator does not exist: date <= varchar``. On
+    SQLite ``func.date(...)`` yields text and SQLAlchemy binds the ``date`` as
+    its ISO string, so the comparison stays ``text <op> text`` — identical
+    behavior to before.
     """
     start, end = period_window(period)
     day_col = _local_day_column(db)
     if start is None:
-        return day_col <= end.isoformat()
-    return (day_col >= start.isoformat()) & (day_col <= end.isoformat())
+        return day_col <= end
+    return (day_col >= start) & (day_col <= end)
 
 
 # ──────────────────────────── Monster ────────────────────────────
