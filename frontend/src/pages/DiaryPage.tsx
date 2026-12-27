@@ -8,16 +8,20 @@ import {
   updateLog,
 } from '../api/client'
 import ConfirmDialog from '../components/ConfirmDialog'
+import LogEntryForm, { toLocalInputValue } from '../components/LogEntryForm'
+import Modal from '../components/Modal'
 import MonsterSelect from '../components/MonsterSelect'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
-import type { ConsumptionLog, ConsumptionLogUpdate, Monster } from '../types'
-import { sortMonstersByRecent } from '../utils/diaryMonsterOrder'
-
-function toLocalInputValue(date: Date): string {
-  const offset = date.getTimezoneOffset()
-  const local = new Date(date.getTime() - offset * 60_000)
-  return local.toISOString().slice(0, 16)
-}
+import type {
+  ConsumptionLog,
+  ConsumptionLogCreate,
+  ConsumptionLogUpdate,
+  Monster,
+} from '../types'
+import {
+  sortMonstersByRecent,
+  topMonstersForQuickLog,
+} from '../utils/diaryMonsterOrder'
 
 export function toLocalDayKey(iso: string): string {
   const d = new Date(iso)
@@ -96,11 +100,10 @@ export default function DiaryPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [monsterId, setMonsterId] = useState<number | ''>('')
-  const [situation, setSituation] = useState('')
-  const [volumeMl, setVolumeMl] = useState('')
-  const [consumedAt, setConsumedAt] = useState(toLocalInputValue(new Date()))
-  const [submitting, setSubmitting] = useState(false)
+  // Modal de registro ("Registrar consumo").
+  const [registerOpen, setRegisterOpen] = useState(false)
+  // Atalho de 1 toque em andamento (id da lata), para spinner + anti-duplo-clique.
+  const [quickLoggingId, setQuickLoggingId] = useState<number | null>(null)
 
   // Per-log edit/delete state.
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -118,6 +121,13 @@ export default function DiaryPage() {
   // ordem alfabética do backend). Reusado nos seletores de criação e edição.
   const orderedMonsters = useMemo(
     () => sortMonstersByRecent(monsters, logs),
+    [monsters, logs],
+  )
+
+  // As 3 latas mais consumidas (últimos 30 dias, com fallback pro histórico)
+  // para os atalhos de 1 toque no topo da modal de registro.
+  const quickMonsters = useMemo(
+    () => topMonstersForQuickLog(monsters, logs),
     [monsters, logs],
   )
 
@@ -161,7 +171,6 @@ export default function DiaryPage() {
       setMonsters(ms)
       setLogs(ls)
       setRanking(rk)
-      if (ms.length > 0 && monsterId === '') setMonsterId(ms[0].id)
     } catch (err) {
       console.error('Falha ao carregar o diário:', err)
       setError('Não foi possível carregar o diário.')
@@ -175,26 +184,42 @@ export default function DiaryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (monsterId === '') return
-    setSubmitting(true)
+  // Registro pelo formulário completo da modal. Lança em erro para o form
+  // reverter o estado "Registrando…"; aqui fechamos a modal no sucesso.
+  async function handleCreate(payload: ConsumptionLogCreate) {
+    try {
+      const created = await createLog(payload)
+      setLogs((prev) => [created, ...prev])
+      setError(null)
+      setRegisterOpen(false)
+    } catch (err) {
+      console.error('Falha ao registrar o consumo:', err)
+      setError('Não foi possível registrar o consumo.')
+      throw err
+    }
+  }
+
+  // Atalho de 1 toque: cadastra a lata "agora", cru (sem situação/volume).
+  // Aguarda o 201, insere no topo e fecha a modal. Em erro, mantém a modal e
+  // mostra a mensagem padrão da página.
+  async function handleQuickLog(monster: Monster) {
+    if (quickLoggingId !== null) return
+    setQuickLoggingId(monster.id)
     try {
       const created = await createLog({
-        monster_id: Number(monsterId),
-        situation: situation.trim() || null,
-        volume_ml: volumeMl.trim() === '' ? null : Number(volumeMl),
-        consumed_at: new Date(consumedAt).toISOString(),
+        monster_id: monster.id,
+        situation: null,
+        volume_ml: null,
+        consumed_at: new Date().toISOString(),
       })
       setLogs((prev) => [created, ...prev])
-      setSituation('')
-      setVolumeMl('')
-      setConsumedAt(toLocalInputValue(new Date()))
+      setError(null)
+      setRegisterOpen(false)
     } catch (err) {
       console.error('Falha ao registrar o consumo:', err)
       setError('Não foi possível registrar o consumo.')
     } finally {
-      setSubmitting(false)
+      setQuickLoggingId(null)
     }
   }
 
@@ -299,64 +324,63 @@ export default function DiaryPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-xl font-bold">Diário</h2>
-
-      <form onSubmit={handleSubmit} className="card flex flex-col gap-3">
-        <div>
-          <label className="label" htmlFor="monster">Qual Monster?</label>
-          <MonsterSelect
-            id="monster"
-            monsters={orderedMonsters}
-            value={monsterId}
-            onChange={(id) => setMonsterId(id)}
-            aria-label="Qual Monster?"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="situation">Situação</label>
-          <input
-            id="situation"
-            className="input"
-            placeholder="Ex.: na academia, estudando…"
-            value={situation}
-            onChange={(e) => setSituation(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="volume">Volume (mL)</label>
-          <input
-            id="volume"
-            type="number"
-            min={0}
-            className="input"
-            placeholder="Opcional — usa o volume padrão da lata"
-            value={volumeMl}
-            onChange={(e) => setVolumeMl(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="when">Quando</label>
-          <input
-            id="when"
-            type="datetime-local"
-            className="input"
-            value={consumedAt}
-            onChange={(e) => setConsumedAt(e.target.value)}
-          />
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">Diário</h2>
         <button
-          type="submit"
-          className="btn-primary self-start"
-          disabled={submitting || monsters.length === 0}
+          type="button"
+          className="btn-primary"
+          disabled={monsters.length === 0}
+          onClick={() => setRegisterOpen(true)}
         >
-          {submitting ? 'Registrando…' : 'Registrar consumo'}
+          Registrar consumo
         </button>
-        {monsters.length === 0 && (
-          <p className="text-sm text-monster-muted">
-            Cadastre um Monster no catálogo antes de registrar.
-          </p>
+      </div>
+      {monsters.length === 0 && (
+        <p className="text-sm text-monster-muted">
+          Cadastre um Monster no catálogo antes de registrar.
+        </p>
+      )}
+
+      <Modal
+        open={registerOpen}
+        title="Registrar consumo"
+        onClose={() => setRegisterOpen(false)}
+      >
+        {quickMonsters.length > 0 && (
+          <div className="mb-4 flex flex-col gap-2">
+            <p className="text-sm text-monster-muted">
+              Mais consumidas — 1 toque registra agora:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {quickMonsters.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="flex items-center gap-2 rounded-full border border-monster-border px-3 py-1.5 text-sm hover:border-monster-accent hover:text-monster-accent disabled:opacity-60"
+                  disabled={quickLoggingId !== null}
+                  onClick={() => void handleQuickLog(m)}
+                >
+                  {quickLoggingId === m.id ? (
+                    <span
+                      className="h-3 w-3 flex-none animate-spin rounded-full border-2 border-monster-border border-t-monster-accent"
+                      aria-hidden
+                    />
+                  ) : (
+                    <span
+                      className="h-3 w-3 flex-none rounded-full border border-monster-border"
+                      style={{ backgroundColor: m.color || '#171717' }}
+                      aria-hidden
+                    />
+                  )}
+                  <span className="truncate">{m.name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-1 border-t border-monster-border" />
+          </div>
         )}
-      </form>
+        <LogEntryForm monsters={orderedMonsters} onSubmit={handleCreate} />
+      </Modal>
 
       {loading ? (
         <Loading />

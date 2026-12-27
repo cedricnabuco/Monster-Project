@@ -92,3 +92,23 @@ class ConsumptionLog(Base):
     )
 
     monster: Mapped["Monster"] = relationship(back_populates="logs")
+
+
+class BadgeUnlock(Base):
+    """Persisted unlock instant for a gamification badge (Onda 7, Fase B).
+
+    One row per unlocked badge, keyed by the engine's stable ``badge_id`` slug.
+    ``unlocked_at`` records *when* the badge was first earned and is never
+    rewritten while the badge stays unlocked (idempotency); the row is deleted
+    when the badge's condition stops being met (revocation).
+    """
+
+    __tablename__ = "badge_unlocks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    badge_id: Mapped[str] = mapped_column(
+        String(80), nullable=False, unique=True, index=True
+    )
+    unlocked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )

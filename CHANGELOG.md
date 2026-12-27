@@ -101,6 +101,300 @@ Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
 ## 📦 Lotes de implementação (linha do tempo)
 
+### Lote 13 — Onda 7 do plano: metas e conquistas (gamificação)
+
+Sétima onda do [PLANO.md](./docs/PLANO.md). Entregou as **Tasks 20, 21 e 22**: catálogo
+de metas/badges, motor de progresso + endpoint + card na StatsPage, e persistência
+revogável da **data** de desbloqueio. Foi construída em duas fases (motor sem estado
+primeiro, persistência depois), ambas com testes verdes.
+
+- **Endpoint `GET /gamification`** — novo router fino `backend/app/routers/gamification.py`
+  montado na raiz (sem `/api`), retornando `GamificationOut { badges: BadgeOut[] }`
+  (`schemas.py`). Cada `BadgeOut` traz `id`, `title`, `description`, `category`
+  (`colecao`/`habito`/`curadoria`), `current`, `target`, `unlocked` e `unlocked_at`.
+- **Motor de gamificação** — `backend/app/gamification.py` (`evaluate_gamification`) deriva
+  o progresso dos dados a cada chamada: coleção (latas provadas, países, linhas
+  principais), hábito (consumos + `best_streak`) e curadoria (latas avaliadas / nota
+  máxima). Uma badge desbloqueia quando `current >= target` **e** `target > 0`; `target ==
+  0` (catálogo vazio) nunca desbloqueia nem divide por zero, e `current` é limitado ao
+  `target` no retorno.
+- **Tabela `badge_unlocks` (migração `0006_badge_unlocks`)** — persiste *quando* cada
+  badge foi conquistada (uma linha por badge, `badge_id` único + índice). Migração
+  batch-safe no padrão de `0005`, com `down_revision = 0005_background_image_and_hex_color`
+  e teste de migração real contra SQLite temporário (sobe cria a tabela, desce remove).
+- **Reconciliação revogável e idempotente** — a cada leitura, o motor reconcilia
+  `badge_unlocks` numa transação: insere `unlocked_at` ao conquistar, **apaga** o registro
+  quando a condição deixa de valer (revogação, inclusive para badges que saíram do
+  catálogo), e **nunca reescreve** a data enquanto a badge segue conquistada
+  (idempotência). Re-conquistar grava uma data nova.
+- **Card "Metas e conquistas" na StatsPage** — `frontend/src/components/GamificationCard.tsx`
+  agrupa as badges por categoria com barra de progresso; conquistadas destacadas,
+  bloqueadas esmaecidas. Conquistadas exibem a data `dd/MM/AAAA` (parse do dia como
+  meia-noite local, sem shift de UTC); bloqueadas não mostram data. Fetch único global na
+  StatsPage (não reage ao seletor de período) e a navbar continua com **4 abas**.
+
+### Lote 12 — Onda 6 do plano: ranking internacional (botão toggle + alternância de critério)
+
+Sexta onda do [PLANO.md](./docs/PLANO.md). Entregou a **Task 18** (ranking internacional
+com alternância de critério); a **Task 19 (Wishlist)** foi **descartada** por decisão do
+usuário e permanece marcada como `[~]` no plano. Toda a entrega é **front-end** — nenhum
+endpoint novo nem migração Alembic (as migrações seguem em `0005`).
+
+- **Ranking particiona o catálogo por país via toggle** — a `RankingPage` ganhou um botão
+  **"Internacional"** ao lado do título "Ranking", que alterna um modo `national`/
+  `international` usando a **mesma regra de país do catálogo** (`filterMonsters` com
+  `mode`; `country === 'Brasil'` é nacional, o resto — incluindo país nulo — é
+  internacional). No modo nacional a página lista **apenas as latas nacionais**; ao ativar
+  o toggle, **apenas as internacionais**. A navbar inferior continua com as **4 abas**
+  originais (Catálogo, Ranking, Diário, Stats) — não há aba dedicada.
+- **Alternância de critério no Ranking nacional (Task 18)** — a `RankingPage` ganhou um
+  seletor de dois botões segmentados ("Por nota" / "Por consumo") no topo, com
+  `aria-pressed` no botão ativo (mesmo padrão acessível dos toggles do catálogo). Default
+  **"Por nota"**, preservando o comportamento histórico do pódio. No modo "Por consumo",
+  cada lata exibe um selo discreto com a contagem de consumos (no pódio e na lista), na
+  cor da própria lata, para dar sentido à ordenação.
+- **Fonte de dados no cliente** — o ranking passou a carregar `listMonsters()` +
+  `listLogs()` (mesma fonte de verdade da `CatalogPage`) no lugar do endpoint
+  `getRanking()`, que só expunha latas avaliadas por estrelas e não carregava contagem de
+  consumo. Com o catálogo completo no cliente, o filtro por país e ambos os critérios
+  ficam deriváveis. `getRanking` em `api/client.ts` e o endpoint no backend **permanecem**
+  no repositório, apenas sem uso nesta página.
+- **Lógica de ordenação pura e reaproveitada** — novo util `utils/rankingSort.ts` com
+  `rankMonsters(monsters, logs, criterion)` e o tipo `RankingCriterion =
+  'rating' | 'consumption'`. Ele filtra a elegibilidade por modo (por nota → só latas com
+  `stars`; por consumo → só latas com ≥1 log) e **delega a comparação** a `sortMonsters`
+  de `catalogSort.ts` (`'stars'` / `'mostConsumed'`, com o mesmo desempate estável por
+  nome pt-BR e id). O pódio data-driven (`background_image`/`color`) foi **reutilizado**,
+  não recriado.
+- **Botão toggle "Internacional" dentro do Ranking (Task 18)** — espelhando o botão "Modo
+  internacional" do catálogo, a `RankingPage` exibe ao lado do título um botão com o ícone
+  de **troféu azul** (`assets/nav-icons/trofeu-azul.png`, `aria-hidden` à esquerda do
+  texto) e `aria-pressed` refletindo o modo ativo. No **modo internacional** o ranking
+  **trava em "Por nota"** — o seletor de critério some, a ordenação é sempre por estrelas
+  (`rankMonsters(..., 'rating')`) e não há selo de consumo (`consumptionCount={null}`); a
+  mensagem de vazio vira "Nenhum Monster internacional avaliado ainda.". O `criterion`
+  escolhido no modo nacional é preservado ao alternar de volta. O título permanece apenas
+  "Ranking" e a navbar volta às 4 abas (rota `/ranking-internacional`, aba e
+  `RankingInternacionalPage` **removidas**; o PNG `ranking-internacional.png` fica no disco
+  sem uso).
+- **PodiumCard extraído para componente compartilhado** — o pódio data-driven
+  (`background_image` + `color`) e seus helpers (`ConsumptionBadge`, `POSITION_SIZES`,
+  `BRAND_ACCENT`, `PHOTO_TEXT_SHADOW`) saíram de dentro da `RankingPage.tsx` para
+  `components/PodiumCard.tsx` e são importados de volta pela `RankingPage` — sem qualquer
+  mudança visual/comportamental no modo nacional. O componente é mantido mesmo após a
+  remoção da página dedicada, pois a `RankingPage` o usa nos dois modos.
+- **Escopo e verificação** — mudanças limitadas a `frontend/src`
+  (`pages/RankingPage.tsx`, novo `utils/rankingSort.ts`, novo
+  `components/PodiumCard.tsx`, `components/Layout.tsx`, `App.tsx`) mais os docs; a página
+  dedicada `pages/RankingInternacionalPage.tsx` e seu teste foram removidos nesta
+  iteração. Testes: `utils/rankingSort.test.ts` (8 casos: ordenação por nota/consumo,
+  internacional participando, desempate estável, elegibilidade cruzada e imutabilidade) e
+  `pages/RankingPage.test.tsx` (6 casos de fluxo: só nacionais por nota, só nacionais por
+  consumo, exclusão das internacionais no modo nacional, toggle para internacional
+  listando só internacionais, ausência do seletor de critério com ordem por nota no modo
+  internacional e reaparecimento do seletor ao voltar ao nacional). Verificação no
+  `frontend/`: `npm run test` (**128 passando**, 19 suites), `npm run lint` (0 erros; 3
+  warnings pré-existentes do baseline em `LogEntryForm`/`DiaryPage`) e `npm run build`
+  (ok). (Task 18 marcada como `[x]` no [PLANO.md](./docs/PLANO.md); Task 19 permanece
+  `[~]`.)
+
+### Lote 11 — Onda 5 do plano: exportação implementada e depois CONGELADA ❄️
+
+Quinta onda do [PLANO.md](./docs/PLANO.md). Começou enxugada num refino (conteúdo do
+export mantido, importação adiada) e entregou um botão único "Exportar" (dropdown
+JSON/CSV). Ao experimentar a feature, porém, o usuário decidiu que **não a usaria** e
+pediu para **congelar** a Onda 5: o botão foi **removido da UI**. A onda não foi
+descartada — fica marcada para **descongelar** numa fase futura (anotado no
+[BACKLOG](./BACKLOG.md)).
+
+- **Dropdown "Exportar" (Task 16) — construído e depois removido da UI** — chegou a ser
+  criado o componente `ExportMenu.tsx` (dropdown controlado espelhando o disclosure do
+  `CatalogFilterBar`: fecha ao clicar fora/Escape com foco de volta no botão, chevron que
+  gira 180°, `aria-haspopup="menu"`/`aria-expanded`/`aria-controls`, painel `role="menu"`
+  com itens `role="menuitem"`, cada item com "Exportando…"/`disabled`), mais o seu teste
+  `ExportMenu.test.tsx` (8 casos). Em seguida, por decisão do usuário, o `<ExportMenu/>`
+  foi **desplugado do cabeçalho da `StatsPage`** — junto com os handlers
+  `handleExport`/`handleExportCsv`, os estados `exporting`/`exportingCsv` e os imports das
+  funções de export. **No lugar do botão, o `PeriodSelector` subiu para o cabeçalho**, ao
+  lado do título "Estatísticas".
+- **O que permanece em disco (congelado, pronto pra descongelar)** — o backend de export
+  (`routers/export.py`, `GET /export/json` + `GET /export/csv`) segue **intocado**; no
+  frontend, `exportJson`/`exportCsv` em `api/client.ts` e os arquivos `ExportMenu.tsx` /
+  `ExportMenu.test.tsx` **continuam no repositório**, apenas sem nenhum import ativo nas
+  páginas. Descongelar = replugar o `<ExportMenu/>` (ou gatilho equivalente) no cabeçalho
+  das Estatísticas.
+- **Escopo e verificação** — mudanças limitadas a `frontend/src` (`StatsPage.tsx`, com os
+  arquivos do `ExportMenu` mantidos desplugados) e aos docs. Verificação no `frontend/`:
+  `npx vitest --run` (108 passando, 16 suites — os 8 casos do `ExportMenu` continuam
+  válidos testando o componente isolado), `npm run lint` (0 erros; 3 warnings
+  pré-existentes do baseline em `LogEntryForm`/`DiaryPage`) e `npm run build` (ok). (Tasks
+  16 e 17 marcadas como `[~]` no [PLANO.md](./docs/PLANO.md); Onda 5 sinalizada como
+  congelada no plano e no backlog.)
+
+### Lote 8 — Onda 2 do plano: catálogo mais rico (filtros, ordenação e "não experimentado")
+
+Segunda onda do [PLANO.md](./docs/PLANO.md) (Tasks 4, 5 e 6), toda **client-side** —
+`/monsters` já traz todas as latas com o `review` embutido.
+
+- **Filtros e busca no catálogo (Task 4)** — barra de filtros acima da grade com busca
+  textual (case-insensitive, casa nome, linha e sabor), seletor de linha pelas linhas
+  existentes, faixa de cafeína (mín./máx.) e nota mínima (`review.stars >= N`). Todos os
+  critérios combinam com AND. A lógica vive no util puro e testado `catalogFilter.ts`
+  (`filterMonsters`, `distinctLines`); o estado dos filtros fica no `CatalogPage`. Quando
+  nada casa, reusa o `EmptyState` do `StateViews`. (O filtro por cor existiu nesta onda,
+  mas foi removido depois — ver o refino abaixo.)
+- **Ordenação e agrupamento (Task 5)** — sobre o conjunto já filtrado, seletor de ordenação
+  por nota, nome, cafeína e "mais consumido" (derivado da contagem de logs) e um toggle para
+  agrupar por linha, com cabeçalhos de grupo na grade. Lógica no util puro `catalogSort.ts`
+  (`sortMonsters`, `groupByLine`, `countLogsByMonster`), com desempate estável e nulos por
+  último. Os logs são carregados junto do catálogo; a falha deles não bloqueia a página.
+- **Estado "não experimentado" visível (Task 6)** — o `MonsterCard` passa a exibir um badge
+  "Não experimentado" (com `aria-label`/`title`) quando `review.tried` é falso ou ausente,
+  mantendo o ponto verde de "experimentado" quando verdadeiro. Um filtro opcional "só não
+  experimentados" encaixa nos critérios da Task 4 (AND).
+- **Escopo e verificação** — mudanças limitadas a `frontend/src` (backend intocado), sem
+  novas dependências. Verificação no `frontend/`: `npm run test` (70 passando, 9 suites),
+  `npm run lint` (0 erros; 2 warnings pré-existentes do baseline em `DiaryPage.tsx`) e
+  `npm run build` (ok).
+- **Refino (follow-up): filtros em painel recolhível** — a mudança é só de apresentação (não
+  altera o que é filtrado): o catálogo mostra inicialmente apenas uma barra de busca discreta
+  que abre um painel ancorado logo abaixo com os demais controles (linha, cafeína mín./máx.,
+  nota mínima e "só não experimentados"). O painel fecha ao clicar fora e no Escape, com
+  `aria-expanded`/`aria-controls` no disclosure. A barra de busca continua sempre visível e
+  digitar filtra como antes. Mudança isolada em `CatalogFilterBar.tsx` (espelha o padrão do
+  `MonsterSelect`), com testes novos em `CatalogFilterBar.test.tsx`; lógica de
+  `catalogFilter.ts`/`catalogSort.ts` intocada.
+- **Refino (follow-up): abertura por chevron + remoção do filtro de cor** — o painel deixou de
+  abrir ao focar/clicar na barra de busca (no celular, focar a barra abria o teclado e o painel
+  ao mesmo tempo, o que não se queria). Agora há um botão chevron explícito ao lado da barra: ele
+  é o disclosure (carrega `aria-expanded`/`aria-controls`, gira 180° quando aberto) e alterna o
+  painel; digitar na barra continua filtrando ao vivo sem abrir nada, e o Escape devolve o foco ao
+  botão. O filtro por cor foi removido por completo (swatches no `CatalogFilterBar` e o helper
+  `distinctColors` em `catalogFilter.ts`); os filtros restantes são busca textual, linha, faixa de
+  cafeína, nota mínima e "só não experimentados". O ícone chevron segue a convenção de SVG inline
+  do `DiaryPage`. Sem mudanças de dependências, sort/agrupamento ou backend.
+- **Latas internacionais no catálogo (Task 7)** — o seed (`backend/app/seed.py`) ganhou **12
+  latas internacionais** (`country != "Brasil"`), em algumas famílias: Ultra (Paradise,
+  Sunrise, Rosá, Gold, Blue, Peachy Keen US), Juice/Juiced (Aussie Style Lemonade, Monarch),
+  Rehab (Tea + Lemonade), Java (Mean Bean) e Original (Mega Monster, Lo-Carb). As entradas
+  brasileiras ficaram intocadas e sabores que já existiam no seed BR (ex.: Pipeline/Pacific
+  Punch, Ultra Fiesta/Watermelon/Violet) foram pulados. A nutrição deste lote é **aproximada e
+  varia por região/lote** (fontes: sites regionais Monster Energy, Caffeine Informer, Barista
+  Life) — anotado nos comentários do seed; o volume também muda por mercado (US ≈ 473 ml,
+  Europa 500 ml, Mega ≈ 710 ml). Toda nova lata tem cor hex `#RRGGBB` válida e país preenchido;
+  as **fotos/artes serão curadas depois** (`background_image = None`, `photo_url` já apontando
+  para `/images/monsters/<slug>/can.webp`). O `seed()` continua **idempotente** (chaveado por
+  `name`): a 1ª execução insere 28 e a 2ª insere 0. Novo módulo de testes
+  `backend/tests/test_seed.py` cobre idempotência, cor hex + país e presença de internacionais.
+  Sem mudança de schema/migração (todos os campos já existiam). (Task 7 marcada como concluída
+  no [PLANO.md](./docs/PLANO.md).)
+- **Toggle "modo internacional" no catálogo** — um único botão no topo do catálogo alterna, em
+  modo toggle, entre o modo **normal** (padrão: só latas **nacionais**, `country === "Brasil"`) e
+  o **modo internacional** (só **internacionais**, `country !== "Brasil"`, incluindo `country`
+  nulo). Busca, ordenação e agrupamento continuam operando **dentro** do modo selecionado. A
+  lógica entrou no util puro `catalogFilter.ts` via o novo campo `mode` em `CatalogFilterCriteria`
+  (combina com os demais critérios por **AND**; ausente = no-op), com testes de unidade; a página
+  semeia `mode: 'national'` como estado inicial em memória. O botão usa o estilo `btn-ghost`
+  existente com borda de acento quando ativo e `aria-pressed` para acessibilidade. Sem novas
+  dependências e sem mudanças no backend/seed.
+
+### Lote 9 — Onda 3 do plano: novo fluxo de registrar no diário (modal + atalhos)
+
+Terceira onda do [PLANO.md](./docs/PLANO.md) (Tasks 8, 9 e 10), toda **front-end** —
+`POST /logs` e o shape do payload ficaram intocados.
+
+- **Desenho do fluxo (Task 8)** — decisões de UX fechadas e registradas no `PLANO.md`
+  (substituindo o antigo `[REFINAR]`): o formulário de registro deixa de ficar fixo no
+  topo e passa a abrir por um botão **"Registrar consumo"** numa modal flutuante, com
+  atalhos de 1 toque para as latas mais consumidas.
+- **Modal de registro + formulário migrado (Task 9)** — novo componente reutilizável
+  `Modal.tsx` (overlay `fixed inset-0` com `backdrop-blur` + escurecido, painel
+  centralizado, fecha ao clicar fora e no Escape, foco inicial no painel,
+  `role="dialog" aria-modal`), espelhando o padrão do `ConfirmDialog`. O formulário de
+  criação (lata, situação, volume, quando) foi extraído para `LogEntryForm.tsx`,
+  mantendo o payload e o reset pós-submit; o helper `toLocalInputValue` virou export
+  reusado pela edição inline. Editar/apagar inline e o "Tomei de novo" por registro
+  ficaram intactos.
+- **Atalhos das 3 mais consumidas (Task 10)** — no topo da modal, atalhos de 1 toque
+  com bolinha de cor + nome para as **3 latas mais consumidas nos últimos 30 dias**
+  (janela por dia local), completando com as mais consumidas de todo o histórico quando
+  o período tem menos de 3 (dedup; desempate estável). Um toque faz `POST /logs` cru
+  (`situation: null`, `volume_ml: null`, `consumed_at: agora`), espera o `201`, insere o
+  log no topo e fecha a modal; durante o POST o atalho clicado mostra um spinner e fica
+  desabilitado. Lógica no util puro e testado `diaryMonsterOrder.ts`
+  (`topMonstersForQuickLog`, `consumptionCountInWindow`).
+- **Correção (follow-up): trava de scroll** — enquanto a modal está aberta o scroll da
+  página de fundo fica travado (`document.body.style.overflow = 'hidden'`, restaurado no
+  cleanup), evitando que o fundo role por trás do overlay.
+- **Escopo e verificação** — mudanças limitadas a `frontend/src` (backend intocado), sem
+  novas dependências. Verificação no `frontend/`: `npm run build` (ok) e `npx vitest --run`
+  (90 passando, 12 suites), incluindo testes novos para `topMonstersForQuickLog` e o
+  atalho de 1 toque na UI (`DiaryPage.quicklog.test.tsx`). (Tasks 9 e 10 marcadas como
+  concluídas no [PLANO.md](./docs/PLANO.md); Task 8 marcada como feita.)
+
+### Lote 10 — Onda 4 do plano: estatísticas mais ricas (período, cores, heatmap e destaques)
+
+Quarta onda do [PLANO.md](./docs/PLANO.md) (Tasks 11–15). Os `[REFINAR]` originais
+foram fechados num refino com o usuário e o desenho ficou gravado na Task 11. Sem
+migração Alembic (todos os campos usados já existiam) e sem novas dependências.
+
+- **Desenho da Onda 4 (Task 11)** — decisões de UX fechadas e registradas no `PLANO.md`:
+  período global de 6 valores (`week`, `month`, `90d`, `180d`, `year`, `all`, default
+  `90d`) com **bucket automático pela janela** (semana/mês → por dia; 90d/180d → por
+  semana ISO; ano/sempre → por mês), cores das latas nos gráficos, cards que refletem o
+  período (exceto "Provados" e "Recorde de streak", globais por natureza), heatmap
+  seguindo o período e as regras do card de destaques.
+- **Recorte por período no backend (Task 12)** — novos helpers em `crud.py`:
+  `period_window(period)` (janela em dias locais inclusiva até hoje, reusando
+  `_local_today()`; `all` sem limite inferior), `bucket_for(period)` e `_bucket_key` (dia
+  → próprio dia; semana → segunda ISO; mês → dia 1), e `_period_filter` (cláusula WHERE
+  sobre o dia local dialect-aware). `stats_summary`, `consumption_over_time` e
+  `caffeine_by_period` passaram a aceitar `period`: o summary recorta consumos/cafeína/
+  volume/favorito pela janela (mantendo `total_tried` e a média de estrelas globais); as
+  séries agregam pelo bucket do período em **Python puro** (paridade SQLite/Postgres,
+  como o `consumption_by_week`). O router valida `period` por um `Enum` (valor inválido →
+  **422**).
+- **Cor no by-monster + highlights + heatmap (Task 13)** — `schemas.ConsumptionByMonster`
+  ganhou `color: str | None` (preenchido em `consumption_by_monster`, que também aceita
+  `period`). Novo `GET /stats/highlights?period=` (`schemas.PeriodHighlights`): sempre
+  `total_count`, `favorite {id,name,color,count}` e `caffeine_mg`; opcionais `top_day`,
+  `rare`, `debut` e `international` (listas vazias/nulo quando não se aplica). Regras:
+  favorito = mais consumido no período; **raro** = lata consumida no período que está
+  entre os 5 sabores menos consumidos de todo o histórico (só latas com ≥1 log);
+  **estreia** = lata cujo primeiro consumo local de todos os tempos cai na janela;
+  **internacional** = lata do período com `country != "Brasil"` ou nulo (só mais um
+  destaque, sem prioridade). Novo `GET /stats/heatmap?period=` com contagem por dia local
+  na janela. Testes novos em `backend/tests/test_stats_period.py` (17 casos cobrindo
+  janela/bucket, 422, summary recortado, cor por lata, cada regra de highlight e o
+  heatmap).
+- **Seletor de período + cards/gráficos reagindo (Task 14)** — `api/client.ts` e
+  `types.ts` ganharam `period` nas chamadas de stats, o tipo `StatPeriod` e `color` em
+  `ConsumptionByMonster`. Novo `PeriodSelector` — um **dropdown** acessível (espelha o
+  padrão de listbox do `MonsterSelect`: trigger com o período atual escrito + chevron,
+  abre a lista, navegação por teclado, fecha no Escape/clique fora) com os 6 períodos e
+  default **`90d`** — no topo do `StatsPage`, com refetch ao trocar. O card **"Média
+  estrelas" foi removido**; Consumos/Favorito/Cafeína total/Volume total vêm do
+  `summary?period=`, "Provados" e "Recorde de streak" seguem globais. O gráfico "por
+  Monster" agora pinta cada barra com a cor da lata (`<Cell fill={color ?? ACCENT}>`). A
+  série temporal foi unificada num único gráfico de barras via `over-time?period=` (bucket
+  do backend), **aposentando** o gráfico "por semana" separado e a linha diária fixa; o
+  `tickFormatter` formata por bucket (dia/semana `dd/MM`, mês `MM/AAAA`). A cafeína usa o
+  mesmo bucket.
+- **Heatmap + card de destaques (Task 15)** — `getHeatmap`/`getHighlights` no client;
+  novo `HeatmapGrid` (grade de dias estilo GitHub em CSS puro, colunas por semana, 4
+  degraus de intensidade derivados do verde de acento, preenchendo lacunas; segue o
+  período global) e `HighlightsCard` (monta as frases dinamicamente, sem placeholders,
+  usando o `ColorDot`). O `ColorDot` foi extraído do `MonsterSelect` para um componente
+  compartilhado (`components/ColorDot.tsx`). Testes novos de render para `HighlightsCard`
+  (caso completo e só com os campos fixos), `PeriodSelector` (troca de período,
+  `aria-pressed`) e `HeatmapGrid` (dias com lacuna preenchida e estado vazio).
+- **Escopo e verificação** — backend intocado além de stats (sem mudança no `POST /logs`
+  nem no diário). Backend: `pytest` (68 passando). Frontend: `npx vitest --run` (99
+  passando, 15 suites), `npm run lint` (0 erros; 3 warnings pré-existentes do baseline em
+  `LogEntryForm`/`DiaryPage`) e `npm run build` (ok). O endpoint `GET /stats/by-week`
+  permanece na API (sem uso no front agora). (Tasks 11–15 marcadas como concluídas no
+  [PLANO.md](./docs/PLANO.md).)
+
 ### Lote 7 — Onda 1 do plano: seleção com cor + registro rápido no diário (28/10/2026)
 
 Primeira onda do [PLANO.md](./docs/PLANO.md). A Task 1 (editar lata pela UI do catálogo)

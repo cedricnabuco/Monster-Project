@@ -5,7 +5,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import export, logs, monsters, reviews, stats
+from app.routers import export, gamification, logs, monsters, reviews, stats
 
 app = FastAPI(title="Monster Project API", version="0.1.0")
 
@@ -28,6 +28,7 @@ api.include_router(reviews.router)
 api.include_router(logs.router)
 api.include_router(stats.router)
 api.include_router(export.router)
+api.include_router(gamification.router)
 
 
 @api.get("/health", tags=["health"])

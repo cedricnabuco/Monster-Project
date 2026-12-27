@@ -37,7 +37,7 @@ diário de consumo e um painel de estatísticas que evolui a cada registro.
   (e por semana) usam o **dia local** (mesmo critério do diário).
 
 > 💡 As ideias futuras e o backlog do projeto estão em
-> [DevPlan.md](./DevPlan.md).
+> [BACKLOG.md](./BACKLOG.md).
 
 ---
 

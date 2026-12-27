@@ -148,3 +148,115 @@ describe('lastConsumedByMonster', () => {
     expect(lastConsumedByMonster([]).size).toBe(0)
   })
 })
+
+// ---------------------------------------------------------------------------
+// topMonstersForQuickLog
+// ---------------------------------------------------------------------------
+
+import {
+  consumptionCountInWindow,
+  topMonstersForQuickLog,
+} from './diaryMonsterOrder'
+
+describe('topMonstersForQuickLog', () => {
+  // Relógio de referência fixo para as janelas de 30 dias.
+  const NOW = new Date('2025-05-30T12:00:00.000Z')
+
+  it('retorna as mais consumidas nos últimos 30 dias, em ordem decrescente', () => {
+    const a = makeMonster({ id: 1, name: 'Ares' })
+    const b = makeMonster({ id: 2, name: 'Bolt' })
+    const c = makeMonster({ id: 3, name: 'Cosmo' })
+    const logs = [
+      // Bolt: 3 no período; Ares: 2; Cosmo: 1.
+      makeLog({ id: 1, monster_id: 2, consumed_at: '2025-05-20T12:00:00.000Z' }),
+      makeLog({ id: 2, monster_id: 2, consumed_at: '2025-05-21T12:00:00.000Z' }),
+      makeLog({ id: 3, monster_id: 2, consumed_at: '2025-05-22T12:00:00.000Z' }),
+      makeLog({ id: 4, monster_id: 1, consumed_at: '2025-05-25T12:00:00.000Z' }),
+      makeLog({ id: 5, monster_id: 1, consumed_at: '2025-05-26T12:00:00.000Z' }),
+      makeLog({ id: 6, monster_id: 3, consumed_at: '2025-05-27T12:00:00.000Z' }),
+    ]
+
+    const top = topMonstersForQuickLog([a, b, c], logs, 3, 30, NOW)
+
+    expect(top.map((m) => m.id)).toEqual([2, 1, 3])
+  })
+
+  it('ignora logs fora da janela de 30 dias na contagem recente', () => {
+    const logs = [
+      // Antigo (> 30 dias): não conta no período.
+      makeLog({ id: 1, monster_id: 1, consumed_at: '2025-01-01T12:00:00.000Z' }),
+    ]
+
+    const counts = consumptionCountInWindow(logs, 30, NOW)
+
+    expect(counts.get(1)).toBeUndefined()
+  })
+
+  it('completa com o histórico quando o período tem menos de 3 (sem repetir)', () => {
+    const a = makeMonster({ id: 1, name: 'Ares' })
+    const b = makeMonster({ id: 2, name: 'Bolt' })
+    const c = makeMonster({ id: 3, name: 'Cosmo' })
+    const logs = [
+      // Só Ares no período (30d).
+      makeLog({ id: 1, monster_id: 1, consumed_at: '2025-05-25T12:00:00.000Z' }),
+      // Bolt e Cosmo só no histórico antigo; Bolt com mais consumo que Cosmo.
+      makeLog({ id: 2, monster_id: 2, consumed_at: '2025-01-01T12:00:00.000Z' }),
+      makeLog({ id: 3, monster_id: 2, consumed_at: '2025-01-02T12:00:00.000Z' }),
+      makeLog({ id: 4, monster_id: 3, consumed_at: '2025-01-03T12:00:00.000Z' }),
+    ]
+
+    const top = topMonstersForQuickLog([a, b, c], logs, 3, 30, NOW)
+
+    // Ares vem do período (primeiro); depois o histórico preenche: Bolt, Cosmo.
+    expect(top.map((m) => m.id)).toEqual([1, 2, 3])
+  })
+
+  it('retorna menos de 3 quando não há latas consumidas suficientes', () => {
+    const a = makeMonster({ id: 1, name: 'Ares' })
+    const b = makeMonster({ id: 2, name: 'Bolt' })
+    const logs = [
+      makeLog({ id: 1, monster_id: 1, consumed_at: '2025-05-25T12:00:00.000Z' }),
+    ]
+
+    const top = topMonstersForQuickLog([a, b], logs, 3, 30, NOW)
+
+    // Só Ares tem log; Bolt nunca entra (latas sem log não aparecem).
+    expect(top.map((m) => m.id)).toEqual([1])
+  })
+
+  it('retorna vazio quando não há nenhum log', () => {
+    const a = makeMonster({ id: 1, name: 'Ares' })
+
+    expect(topMonstersForQuickLog([a], [], 3, 30, NOW)).toEqual([])
+  })
+
+  it('não repete uma lata que já consta do período quando preenche com histórico', () => {
+    const a = makeMonster({ id: 1, name: 'Ares' })
+    const b = makeMonster({ id: 2, name: 'Bolt' })
+    const logs = [
+      // Ares no período e também antigo; Bolt só antigo.
+      makeLog({ id: 1, monster_id: 1, consumed_at: '2025-05-25T12:00:00.000Z' }),
+      makeLog({ id: 2, monster_id: 1, consumed_at: '2025-01-01T12:00:00.000Z' }),
+      makeLog({ id: 3, monster_id: 2, consumed_at: '2025-01-02T12:00:00.000Z' }),
+    ]
+
+    const top = topMonstersForQuickLog([a, b], logs, 3, 30, NOW)
+
+    expect(top.map((m) => m.id)).toEqual([1, 2])
+  })
+
+  it('respeita o limite solicitado', () => {
+    const a = makeMonster({ id: 1, name: 'Ares' })
+    const b = makeMonster({ id: 2, name: 'Bolt' })
+    const c = makeMonster({ id: 3, name: 'Cosmo' })
+    const logs = [
+      makeLog({ id: 1, monster_id: 1, consumed_at: '2025-05-25T12:00:00.000Z' }),
+      makeLog({ id: 2, monster_id: 2, consumed_at: '2025-05-26T12:00:00.000Z' }),
+      makeLog({ id: 3, monster_id: 3, consumed_at: '2025-05-27T12:00:00.000Z' }),
+    ]
+
+    const top = topMonstersForQuickLog([a, b, c], logs, 2, 30, NOW)
+
+    expect(top).toHaveLength(2)
+  })
+})

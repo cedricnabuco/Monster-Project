@@ -1,160 +1,38 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getRanking } from '../api/client'
+import { listLogs, listMonsters } from '../api/client'
+import PodiumCard, { BRAND_ACCENT, ConsumptionBadge } from '../components/PodiumCard'
 import StarRating from '../components/StarRating'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
-import type { Monster } from '../types'
-
-// Brand neon green — the fallback accent when a can has no curated hex color.
-const BRAND_ACCENT = '#39FF14'
-
-// Readability helper for the note text layered over a background photo.
-const PHOTO_TEXT_SHADOW = '[text-shadow:_0_2px_8px_rgba(0,0,0,0.9),_0_0_2px_rgba(0,0,0,0.9)]'
-
-// Per-position sizing. Top-1 stays taller/larger for emphasis; the only other
-// per-position difference is the rank number shown in the badge.
-const POSITION_SIZES: Record<
-  number,
-  { card: string; title: string; stars: 'md' | 'lg'; badge: string }
-> = {
-  1: {
-    card: 'min-h-[13rem] sm:min-h-[16rem]',
-    title: 'text-3xl sm:text-5xl',
-    stars: 'lg',
-    badge: 'h-10 w-10 text-xl sm:h-12 sm:w-12',
-  },
-  2: {
-    card: 'min-h-[9rem] sm:min-h-[10rem]',
-    title: 'text-2xl sm:text-3xl',
-    stars: 'md',
-    badge: 'h-9 w-9 text-base sm:h-11 sm:w-11 sm:text-lg',
-  },
-  3: {
-    card: 'min-h-[9rem] sm:min-h-[10rem]',
-    title: 'text-2xl sm:text-3xl',
-    stars: 'md',
-    badge: 'h-9 w-9 text-base sm:h-11 sm:w-11 sm:text-lg',
-  },
-}
-
-// A single data-driven podium card for positions 1/2/3. All styling comes from
-// the monster's own data (background_image + hex color), never from the rank:
-//   - With a background_image: render it as the card background + a dark scrim,
-//     and drive the accent (name/stars/badge/border) from the hex color via
-//     inline styles (Tailwind can't emit arbitrary runtime-hex classes).
-//   - With a color but no background_image: neutral/brand card, hex accent.
-//   - With neither: neutral card with the green brand accent.
-function PodiumCard({ monster, rank }: { monster: Monster; rank: number }) {
-  const size = POSITION_SIZES[rank] ?? POSITION_SIZES[3]
-  const hasPhoto = Boolean(monster.background_image)
-  const accent = monster.color ?? BRAND_ACCENT
-
-  if (hasPhoto) {
-    // Photo card: image background + dark scrim (readability — required), with
-    // the hex accent applied to name/stars/badge/border via inline styles and
-    // dark-halo glow helpers for legibility over the photo.
-    return (
-      <Link
-        to={`/monsters/${monster.id}`}
-        aria-label={`${rank}º lugar: ${monster.name}`}
-        className={`group relative flex ${size.card} flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-monster-surface bg-cover bg-center transition-shadow`}
-        style={{
-          backgroundImage: `url('${monster.background_image}')`,
-          borderColor: accent,
-          // Ambient glow in the can's own color (replaces the fixed green neon).
-          boxShadow: `0 0 24px ${accent}66`,
-        }}
-      >
-        {/* Dark scrim: above the image, behind the text, for readability. */}
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/40"
-        />
-        {/* Rank badge pinned to the top-left corner. */}
-        <span
-          className={`absolute left-3 top-3 z-20 flex items-center justify-center rounded-full font-black text-black ${size.badge}`}
-          style={{ backgroundColor: accent }}
-        >
-          {rank}
-        </span>
-        <div className="relative z-10 flex w-full flex-col items-center gap-2 px-4 py-5 text-center sm:gap-3 sm:py-6">
-          <p
-            className={`w-full truncate font-display uppercase tracking-wide text-glow-on-photo ${size.title}`}
-            style={{ color: accent }}
-          >
-            {monster.name}
-          </p>
-          <StarRating
-            value={monster.review?.stars ?? null}
-            size={size.stars}
-            fullStarClassName="star-glow-on-photo"
-            fullStarStyle={{ color: accent }}
-          />
-          {monster.review?.note && (
-            <p className={`line-clamp-2 max-w-sm text-xs text-monster-text/90 sm:text-sm ${PHOTO_TEXT_SHADOW}`}>
-              {monster.review.note}
-            </p>
-          )}
-        </div>
-      </Link>
-    )
-  }
-
-  // Neutral/brand card (no curated photo). The hex accent (or brand green)
-  // drives the name/stars/badge/border via inline styles.
-  const hasColor = Boolean(monster.color)
-  // With a hex color, drive the star glyph via inline style and suppress the
-  // default green glow class. Without a color, fall back to the brand green.
-  const titleGlow = hasColor ? '' : 'text-glow'
-  const starClassName = hasColor ? 'star-glow-hex' : 'text-monster-accent star-glow'
-
-  return (
-    <Link
-      to={`/monsters/${monster.id}`}
-      aria-label={`${rank}º lugar: ${monster.name}`}
-      className={`group relative flex ${size.card} flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border bg-gradient-to-br from-monster-surface-2 to-monster-surface px-4 py-5 text-center transition-shadow sm:gap-3`}
-      style={{
-        borderColor: accent,
-        // Ambient glow in the can's own color (replaces the fixed green neon).
-        boxShadow: `0 0 20px ${accent}4d`,
-      }}
-    >
-      <span
-        className={`absolute left-3 top-3 flex items-center justify-center rounded-full font-black text-black ${size.badge}`}
-        style={{ backgroundColor: accent }}
-      >
-        {rank}
-      </span>
-      <p
-        className={`w-full truncate font-display uppercase tracking-wide ${size.title} ${titleGlow}`}
-        style={hasColor ? { color: accent } : undefined}
-      >
-        {monster.name}
-      </p>
-      <StarRating
-        value={monster.review?.stars ?? null}
-        size={size.stars}
-        fullStarClassName={starClassName}
-        fullStarStyle={hasColor ? { color: accent } : undefined}
-      />
-      {monster.review?.note && (
-        <p className="line-clamp-2 max-w-sm text-xs text-monster-muted">
-          {monster.review.note}
-        </p>
-      )}
-    </Link>
-  )
-}
+import type { ConsumptionLog, Monster } from '../types'
+import { filterMonsters } from '../utils/catalogFilter'
+import { countLogsByMonster } from '../utils/catalogSort'
+import { rankMonsters, type RankingCriterion } from '../utils/rankingSort'
+import trofeuAzul from '../assets/nav-icons/trofeu-azul.png'
 
 export default function RankingPage() {
   const [monsters, setMonsters] = useState<Monster[]>([])
+  const [logs, setLogs] = useState<ConsumptionLog[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // Critério de ordenação; default 'rating' preserva o comportamento histórico
+  // do pódio (por estrelas). Alterna para 'consumption' pelo seletor no topo.
+  const [criterion, setCriterion] = useState<RankingCriterion>('rating')
+  // Modo nacional/internacional, espelhando o botão do catálogo. No modo
+  // internacional o ranking trava em "Por nota"; o estado 'criterion' é
+  // preservado para que a escolha do usuário volte ao alternar para nacional.
+  const [mode, setMode] = useState<'national' | 'international'>('national')
 
   useEffect(() => {
     async function load() {
+      setLoading(true)
+      setError(null)
       try {
-        setMonsters(await getRanking())
+        // Carrega catálogo + logs em paralelo (mesma fonte de verdade da
+        // CatalogPage) para derivar os dois critérios no cliente.
+        const [m, l] = await Promise.all([listMonsters(), listLogs()])
+        setMonsters(m)
+        setLogs(l)
       } catch (err) {
         console.error('Falha ao carregar o ranking:', err)
         setError('Não foi possível carregar o ranking.')
@@ -165,22 +43,105 @@ export default function RankingPage() {
     void load()
   }, [])
 
-  const podium = monsters.slice(0, 3)
-  const rest = monsters.slice(3)
+  const counts = useMemo(() => countLogsByMonster(logs), [logs])
+  // No modo internacional o ranking trava em "Por nota"; o nacional usa o
+  // critério escolhido pelo usuário.
+  const effectiveCriterion: RankingCriterion =
+    mode === 'international' ? 'rating' : criterion
+  const international = mode === 'international'
+  const ranked = useMemo(() => {
+    // Filtra por país com a MESMA regra do catálogo (national = country ===
+    // 'Brasil'; international = o resto, null conta como internacional).
+    const filtrados = filterMonsters(monsters, { mode })
+    return rankMonsters(filtrados, logs, effectiveCriterion)
+  }, [monsters, logs, mode, effectiveCriterion])
+
+  // No modo internacional nunca mostramos o selo de consumo.
+  const byConsumption = effectiveCriterion === 'consumption'
+  const podium = ranked.slice(0, 3)
+  const rest = ranked.slice(3)
+
+  // Mensagem de vazio coerente com o modo/critério ativo.
+  const emptyMessage = international
+    ? 'Nenhum Monster internacional avaliado ainda.'
+    : byConsumption
+      ? 'Você ainda não registrou nenhum consumo.'
+      : 'Você ainda não avaliou nenhum Monster.'
 
   return (
     <section className="flex flex-col gap-5">
+      {!loading && !error && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">Ranking</h2>
+            <button
+              type="button"
+              className={
+                international
+                  ? 'btn gap-1.5 px-3 py-1.5 bg-monster-accent text-black'
+                  : 'btn gap-1.5 px-3 py-1.5 border border-monster-border text-monster-text'
+              }
+              aria-pressed={international}
+              onClick={() =>
+                setMode((m) => (m === 'international' ? 'national' : 'international'))
+              }
+            >
+              <img
+                src={trofeuAzul}
+                alt=""
+                aria-hidden
+                className="h-4 w-4 object-contain"
+              />
+              Internacional
+            </button>
+          </div>
+          {!international && (
+            <div className="flex gap-2" role="group" aria-label="Critério de ordenação">
+              <button
+                type="button"
+                className={
+                  !byConsumption
+                    ? 'btn px-3 py-1.5 bg-monster-accent text-black'
+                    : 'btn px-3 py-1.5 border border-monster-border text-monster-text'
+                }
+                aria-pressed={!byConsumption}
+                onClick={() => setCriterion('rating')}
+              >
+                Nota
+              </button>
+              <button
+                type="button"
+                className={
+                  byConsumption
+                    ? 'btn px-3 py-1.5 bg-monster-accent text-black'
+                    : 'btn px-3 py-1.5 border border-monster-border text-monster-text'
+                }
+                aria-pressed={byConsumption}
+                onClick={() => setCriterion('consumption')}
+              >
+                Consumo
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {loading ? (
         <Loading />
       ) : error ? (
         <ErrorState message={error} />
-      ) : monsters.length === 0 ? (
-        <EmptyState message="Você ainda não avaliou nenhum Monster." />
+      ) : ranked.length === 0 ? (
+        <EmptyState message={emptyMessage} />
       ) : (
         <>
           <div className="flex flex-col gap-3">
             {podium.map((m, index) => (
-              <PodiumCard key={m.id} monster={m} rank={index + 1} />
+              <PodiumCard
+                key={m.id}
+                monster={m}
+                rank={index + 1}
+                consumptionCount={byConsumption ? counts.get(m.id) ?? 0 : null}
+              />
             ))}
           </div>
 
@@ -221,12 +182,17 @@ export default function RankingPage() {
                         >
                           {m.name}
                         </p>
-                        <StarRating
-                          value={m.review?.stars ?? null}
-                          size="sm"
-                          fullStarClassName={hasColor ? 'star-glow-hex' : 'text-monster-accent star-glow'}
-                          fullStarStyle={hasColor ? { color: accent } : undefined}
-                        />
+                        <div className="flex items-center gap-2">
+                          <StarRating
+                            value={m.review?.stars ?? null}
+                            size="sm"
+                            fullStarClassName={hasColor ? 'star-glow-hex' : 'text-monster-accent star-glow'}
+                            fullStarStyle={hasColor ? { color: accent } : undefined}
+                          />
+                          {byConsumption && (
+                            <ConsumptionBadge count={counts.get(m.id) ?? 0} accent={accent} />
+                          )}
+                        </div>
                         {m.review?.note && (
                           <p className="mt-1 truncate text-xs text-monster-muted">
                             {m.review.note}

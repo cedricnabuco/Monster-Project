@@ -9,11 +9,15 @@ import type {
   ConsumptionLogUpdate,
   ConsumptionOverTimePoint,
   ExportBundle,
+  GamificationOut,
+  HeatmapCell,
   Monster,
   MonsterCreate,
   MonsterUpdate,
+  PeriodHighlights,
   Review,
   ReviewUpsert,
+  StatPeriod,
   StatsSummary,
   StreakInfo,
 } from '../types'
@@ -115,23 +119,42 @@ export async function deleteLog(id: number): Promise<void> {
 }
 
 // ── Stats ───────────────────────────────────────────────────────────────────
-export async function getStatsSummary(): Promise<StatsSummary> {
-  const { data } = await api.get<StatsSummary>('/stats/summary')
+// All period-aware endpoints accept an optional `period`; when omitted the
+// backend defaults to the full history ('all'), preserving the prior behavior.
+function periodParams(period?: StatPeriod): AxiosRequestConfig | undefined {
+  return period ? { params: { period } } : undefined
+}
+
+export async function getStatsSummary(period?: StatPeriod): Promise<StatsSummary> {
+  const { data } = await api.get<StatsSummary>('/stats/summary', periodParams(period))
   return data
 }
 
-export async function getByMonster(): Promise<ConsumptionByMonster[]> {
-  const { data } = await api.get<ConsumptionByMonster[]>('/stats/by-monster')
+export async function getByMonster(
+  period?: StatPeriod,
+): Promise<ConsumptionByMonster[]> {
+  const { data } = await api.get<ConsumptionByMonster[]>(
+    '/stats/by-monster',
+    periodParams(period),
+  )
   return data
 }
 
-export async function getOverTime(): Promise<ConsumptionOverTimePoint[]> {
-  const { data } = await api.get<ConsumptionOverTimePoint[]>('/stats/over-time')
+export async function getOverTime(
+  period?: StatPeriod,
+): Promise<ConsumptionOverTimePoint[]> {
+  const { data } = await api.get<ConsumptionOverTimePoint[]>(
+    '/stats/over-time',
+    periodParams(period),
+  )
   return data
 }
 
-export async function getCaffeine(): Promise<CaffeineByPeriod[]> {
-  const { data } = await api.get<CaffeineByPeriod[]>('/stats/caffeine')
+export async function getCaffeine(period?: StatPeriod): Promise<CaffeineByPeriod[]> {
+  const { data } = await api.get<CaffeineByPeriod[]>(
+    '/stats/caffeine',
+    periodParams(period),
+  )
   return data
 }
 
@@ -145,6 +168,19 @@ export async function getByWeek(): Promise<ConsumptionByWeek[]> {
   return data
 }
 
+export async function getHighlights(period?: StatPeriod): Promise<PeriodHighlights> {
+  const { data } = await api.get<PeriodHighlights>(
+    '/stats/highlights',
+    periodParams(period),
+  )
+  return data
+}
+
+export async function getHeatmap(period?: StatPeriod): Promise<HeatmapCell[]> {
+  const { data } = await api.get<HeatmapCell[]>('/stats/heatmap', periodParams(period))
+  return data
+}
+
 // ── Export ────────────────────────────────────────────────────────────────
 export async function exportJson(): Promise<ExportBundle> {
   const { data } = await api.get<ExportBundle>('/export/json')
@@ -154,5 +190,11 @@ export async function exportJson(): Promise<ExportBundle> {
 export async function exportCsv(): Promise<string> {
   // responseType 'text' keeps the CSV as a plain string (not parsed as JSON).
   const { data } = await api.get<string>('/export/csv', { responseType: 'text' })
+  return data
+}
+
+// ── Gamification (Onda 7) ─────────────────────────────────────────────────
+export async function getGamification(): Promise<GamificationOut> {
+  const { data } = await api.get<GamificationOut>('/gamification')
   return data
 }
