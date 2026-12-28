@@ -1,4 +1,9 @@
-import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useCallback,
+  useRef,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   DEFAULT_SWIPE_THRESHOLDS,
   resolveSwipe,
@@ -14,72 +19,99 @@ export interface UseHorizontalSwipeOptions {
   thresholds?: SwipeThresholds
 }
 
-/** Props de eventos de ponteiro para espalhar no elemento que recebe o swipe. */
+/** Props para espalhar no elemento que recebe o swipe (ex.: `<main>`). */
 export interface SwipeHandlers {
   onPointerDown: (event: ReactPointerEvent) => void
+  onPointerMove: (event: ReactPointerEvent) => void
   onPointerUp: (event: ReactPointerEvent) => void
-  onPointerCancel: () => void
+  onPointerCancel: (event: ReactPointerEvent) => void
+  style: CSSProperties
 }
 
-interface SwipeStart {
+interface SwipeState {
   x: number
   y: number
   t: number
+  /** Última posição observada durante o gesto (atualizada no pointermove). */
+  lastX: number
+  lastY: number
+  lastT: number
 }
 
 /**
  * Detecta swipes horizontais via Pointer Events e dispara os callbacks de
- * direção. Retorna handlers para espalhar no elemento alvo (ex.: `<main>`):
+ * direção. Retorna props para espalhar no elemento alvo:
  *
  *     const swipe = useHorizontalSwipe({ onSwipeLeft, onSwipeRight })
  *     <main {...swipe}>…</main>
  *
  * Decisões de projeto:
- * - A regra de "o que conta como swipe" fica em `resolveSwipe` (pura/testável);
- *   aqui só capturamos início e fim do gesto.
- * - Não chamamos `preventDefault` em nenhum momento, então o scroll vertical e
- *   os toques/cliques normais continuam funcionando; só navegamos quando o
- *   gesto é claramente um swipe horizontal.
- * - Gestos iniciados dentro de um elemento marcado `data-no-swipe` (ex.: um
- *   carrossel horizontal) são ignorados, para não brigar pelo mesmo gesto.
+ * - A regra de "o que conta como swipe" fica em `resolveSwipe` (pura/testável).
+ * - `touch-action: pan-y` deixa o scroll vertical com o navegador mas reserva o
+ *   gesto horizontal para a gente. Sem isso, o navegador assume o arrasto
+ *   horizontal e cancela o ponteiro antes do `pointerup`, então o swipe nunca
+ *   era reconhecido no mobile.
+ * - Acompanhamos a posição no `pointermove` e avaliamos o gesto tanto no
+ *   `pointerup` quanto no `pointercancel` (o mobile costuma disparar cancel ao
+ *   fim de um pan), usando a última posição conhecida.
+ * - Gestos iniciados dentro de um elemento `data-no-swipe` (ex.: carrossel
+ *   horizontal) são ignorados.
  */
 export function useHorizontalSwipe({
   onSwipeLeft,
   onSwipeRight,
   thresholds = DEFAULT_SWIPE_THRESHOLDS,
 }: UseHorizontalSwipeOptions): SwipeHandlers {
-  const startRef = useRef<SwipeStart | null>(null)
+  const stateRef = useRef<SwipeState | null>(null)
 
   const onPointerDown = useCallback((event: ReactPointerEvent) => {
-    // Só gestos de toque disparam a navegação por swipe; mouse e caneta ficam
-    // de fora para não trocar de aba ao arrastar com o cursor.
+    // Só gestos de toque/caneta disparam a navegação; mouse fica de fora para
+    // não trocar de aba ao arrastar com o cursor.
     if (event.pointerType === 'mouse') {
-      startRef.current = null
+      stateRef.current = null
       return
     }
 
     // Respeita áreas que gerenciam o próprio gesto horizontal.
     const target = event.target as Element | null
     if (target?.closest('[data-no-swipe]')) {
-      startRef.current = null
+      stateRef.current = null
       return
     }
 
-    startRef.current = { x: event.clientX, y: event.clientY, t: event.timeStamp }
+    stateRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      t: event.timeStamp,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      lastT: event.timeStamp,
+    }
   }, [])
 
-  const onPointerUp = useCallback(
+  const onPointerMove = useCallback((event: ReactPointerEvent) => {
+    const state = stateRef.current
+    if (!state) return
+    state.lastX = event.clientX
+    state.lastY = event.clientY
+    state.lastT = event.timeStamp
+  }, [])
+
+  const finish = useCallback(
     (event: ReactPointerEvent) => {
-      const start = startRef.current
-      startRef.current = null
-      if (!start) return
+      const state = stateRef.current
+      stateRef.current = null
+      if (!state) return
+
+      // Prefere a posição do próprio evento de término; se o navegador não
+      // informar deslocamento (ex.: pointercancel com clientX zerado), recorre
+      // à última posição observada no pointermove.
+      const endX = event.clientX || state.lastX
+      const endY = event.clientY || state.lastY
+      const endT = event.timeStamp || state.lastT
 
       const direction = resolveSwipe(
-        {
-          dx: event.clientX - start.x,
-          dy: event.clientY - start.y,
-          dt: event.timeStamp - start.t,
-        },
+        { dx: endX - state.x, dy: endY - state.y, dt: endT - state.t },
         thresholds,
       )
 
@@ -89,9 +121,12 @@ export function useHorizontalSwipe({
     [onSwipeLeft, onSwipeRight, thresholds],
   )
 
-  const onPointerCancel = useCallback(() => {
-    startRef.current = null
-  }, [])
-
-  return { onPointerDown, onPointerUp, onPointerCancel }
+  return {
+    onPointerDown,
+    onPointerMove,
+    onPointerUp: finish,
+    onPointerCancel: finish,
+    // pan-y: scroll vertical nativo preservado; gesto horizontal fica conosco.
+    style: { touchAction: 'pan-y' },
+  }
 }

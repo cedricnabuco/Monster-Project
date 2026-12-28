@@ -115,6 +115,27 @@ describe('useHorizontalSwipe', () => {
     expect(onSwipeLeft).not.toHaveBeenCalled()
   })
 
+  it('reconhece o swipe quando o gesto termina em pointercancel (caso mobile)', () => {
+    // No mobile o navegador costuma disparar pointercancel ao fim de um pan,
+    // às vezes sem coordenadas úteis. O hook deve cair na última posição vista
+    // no pointermove para ainda reconhecer a direção.
+    const onSwipeLeft = vi.fn()
+    const { getByTestId } = render(<Harness onSwipeLeft={onSwipeLeft} />)
+    const area = getByTestId('area')
+
+    fireEvent.pointerDown(area, { pointerType: 'touch', clientX: 240, clientY: 100 })
+    fireEvent.pointerMove(area, { pointerType: 'touch', clientX: 120, clientY: 104 })
+    // pointercancel sem coordenadas (clientX/Y = 0): deve usar a última do move.
+    const cancel = new window.PointerEvent('pointercancel', {
+      bubbles: true,
+      pointerType: 'touch',
+    } as PointerEventInit)
+    Object.defineProperty(cancel, 'timeStamp', { value: 130, configurable: true })
+    area.dispatchEvent(cancel)
+
+    expect(onSwipeLeft).toHaveBeenCalledTimes(1)
+  })
+
   it('ignora gestos iniciados dentro de uma área data-no-swipe', () => {
     const onSwipeLeft = vi.fn()
     const onSwipeRight = vi.fn()
