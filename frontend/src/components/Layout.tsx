@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { getStreaks } from '../api/client'
+import { useHorizontalSwipe } from '../hooks/useHorizontalSwipe'
 import catalogoIcon from '../assets/nav-icons/catalogo.png'
 import rankingIcon from '../assets/nav-icons/ranking.png'
 import diarioIcon from '../assets/nav-icons/diario.png'
@@ -34,8 +35,32 @@ function iconClasses(isActive: boolean): string {
   ].join(' ')
 }
 
+// Ordem canônica das abas para a navegação por swipe. Deriva de NAV (fonte
+// única da verdade), então reordenar a barra também reordena o swipe.
+const TAB_ORDER = NAV.map((item) => item.to)
+
 export default function Layout({ children }: { children: ReactNode }) {
   const [currentStreak, setCurrentStreak] = useState<number | null>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // Troca para a aba vizinha na direção dada, sem loop: swipe na primeira/última
+  // aba não faz nada. Rotas fora da barra (ex.: /monsters/:id) não navegam.
+  const goToAdjacentTab = useCallback(
+    (step: 1 | -1) => {
+      const currentIndex = TAB_ORDER.indexOf(location.pathname)
+      if (currentIndex === -1) return
+      const nextIndex = currentIndex + step
+      if (nextIndex < 0 || nextIndex >= TAB_ORDER.length) return
+      navigate(TAB_ORDER[nextIndex])
+    },
+    [location.pathname, navigate],
+  )
+
+  const swipeHandlers = useHorizontalSwipe({
+    onSwipeLeft: () => goToAdjacentTab(1),
+    onSwipeRight: () => goToAdjacentTab(-1),
+  })
 
   useEffect(() => {
     let active = true
@@ -71,7 +96,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1 px-4 py-5 pb-24">{children}</main>
+      <main className="flex-1 px-4 py-5 pb-24" {...swipeHandlers}>
+        {children}
+      </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-2xl border-t border-monster-border bg-monster-surface/95 backdrop-blur">
         {NAV.map((item) => (

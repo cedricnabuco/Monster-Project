@@ -2,6 +2,14 @@
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   darkMode: 'class',
+  // Em telas touch, o estado :hover "gruda" após um toque, deixando cards e
+  // botões com aparência selecionada sem motivo. Com este flag, todo utilitário
+  // `hover:` é gerado dentro de `@media (hover: hover)`, então só vale em
+  // dispositivos com mouse. Cobre os hover: inline e os usados via @apply nos
+  // componentes .btn-* do index.css, sem precisar tocar em cada arquivo.
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   theme: {
     extend: {
       colors: {
