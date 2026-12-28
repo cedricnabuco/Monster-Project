@@ -73,3 +73,4 @@ Os dois bugs têm a mesma origem: código testado em **SQLite** (dev) que quebra
 - [ ] Ajustar a *Production Branch* do Vercel para `main` (evita promoção manual).
 - [ ] Rotacionar a senha do Postgres no Neon (higiene de segredo).
 - [ ] Decidir o destino da branch `vercel-services` (manter ou remover depois).
+- [ ] **Keep-alive / cold start** do backend FastAPI e Neon (maior ganho de velocidade restante; adiado). Ver `docs/PERFORMANCE.md`.
