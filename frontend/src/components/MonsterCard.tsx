@@ -1,21 +1,34 @@
 import { Link } from 'react-router-dom'
 import type { Monster } from '../types'
+import { useScrollProgress, revealStyle } from '../hooks/useScrollProgress'
 
 interface MonsterCardProps {
   monster: Monster
+  // Quando true, o card revela amarrado ao scroll (fade + sobe conforme entra
+  // da borda de baixo até o meio da tela; reverte ao rolar de volta). Ver
+  // useScrollProgress. Omitido/false: card estático, sem animação de entrada.
+  reveal?: boolean
 }
 
 // Fallback image used when a monster has no photo_url. Served from
 // frontend/public/images (see frontend/public/images/README.md).
 const FALLBACK_IMAGE = '/images/logoVerde-Bpreta.jpg'
 
-export default function MonsterCard({ monster }: MonsterCardProps) {
+export default function MonsterCard({ monster, reveal = false }: MonsterCardProps) {
   const tried = monster.review?.tried ?? false
+  // Progresso 0→1 ligado à posição do card na tela (scroll-linked).
+  const [revealRef, progress] = useScrollProgress<HTMLAnchorElement>()
 
   return (
     <Link
+      ref={reveal ? revealRef : undefined}
       to={`/monsters/${monster.id}`}
-      className="card relative flex flex-col items-center gap-3 transition-colors hover:border-monster-accent hover:shadow-neon"
+      style={reveal ? revealStyle(progress) : undefined}
+      // Feedback de TOQUE (mobile): ao pressionar, o card "afunda" de leve
+      // (scale 0.97) com uma transição rápida — sem depender de hover. O hover
+      // (borda/glow) só vale em dispositivos com mouse (hoverOnlyWhenSupported
+      // no tailwind.config.js).
+      className="card relative flex flex-col items-center gap-3 transition duration-150 ease-out active:scale-[0.97] hover:border-monster-accent hover:shadow-neon"
     >
       {tried ? (
         <span

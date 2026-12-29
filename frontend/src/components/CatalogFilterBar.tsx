@@ -111,7 +111,7 @@ export default function CatalogFilterBar({
             onClick={() => setOpen((o) => !o)}
           >
             <ChevronIcon
-              className={`transition-transform ${open ? 'rotate-180' : ''}`}
+              className={`transition-transform duration-200 ease-out ${open ? 'rotate-180' : ''}`}
             />
           </button>
         </div>
@@ -202,10 +202,10 @@ export default function CatalogFilterBar({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-monster-text">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-monster-text transition-colors hover:text-monster-accent">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-monster-accent"
+              className="h-4 w-4 accent-monster-accent transition-colors"
               checked={criteria.onlyUntried ?? false}
               onChange={(e) => update({ onlyUntried: e.target.checked })}
             />

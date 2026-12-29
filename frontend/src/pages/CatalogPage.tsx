@@ -127,7 +127,7 @@ export default function CatalogPage() {
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
                     {group.monsters.map((m) => (
-                      <MonsterCard key={m.id} monster={m} />
+                      <MonsterCard key={m.id} monster={m} reveal />
                     ))}
                   </div>
                 </div>
@@ -136,7 +136,7 @@ export default function CatalogPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3">
               {sorted.map((m) => (
-                <MonsterCard key={m.id} monster={m} />
+                <MonsterCard key={m.id} monster={m} reveal />
               ))}
             </div>
           )}
