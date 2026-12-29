@@ -59,6 +59,7 @@ const log: ConsumptionLog = {
   consumed_at: UTC_INSTANT,
   situation: null,
   volume_ml: null,
+  photo_data: null,
   created_at: UTC_INSTANT,
 }
 

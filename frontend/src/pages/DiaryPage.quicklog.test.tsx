@@ -62,6 +62,7 @@ const recentLog: ConsumptionLog = {
   consumed_at: '2025-05-28T12:00:00.000Z',
   situation: 'na academia',
   volume_ml: 500,
+  photo_data: null,
   created_at: '2025-05-28T12:00:00.000Z',
 }
 
@@ -94,6 +95,7 @@ describe('DiaryPage — atalho de 1 toque (mais consumidas)', () => {
       consumed_at: NOW,
       situation: null,
       volume_ml: null,
+      photo_data: null,
       created_at: NOW,
     })
 
@@ -114,6 +116,7 @@ describe('DiaryPage — atalho de 1 toque (mais consumidas)', () => {
       situation: null,
       volume_ml: null,
       consumed_at: NOW,
+      photo_data: null,
     })
     // A modal fecha após o sucesso.
     expect(queryByRole('dialog')).toBeNull()
@@ -147,6 +150,7 @@ describe('DiaryPage — atalho de 1 toque (mais consumidas)', () => {
         consumed_at: NOW,
         situation: null,
         volume_ml: null,
+        photo_data: null,
         created_at: NOW,
       })
       await Promise.resolve()

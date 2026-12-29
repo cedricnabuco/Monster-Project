@@ -45,6 +45,7 @@ function makeLog(overrides: Partial<ConsumptionLog> = {}): ConsumptionLog {
     consumed_at: '2025-05-01T12:00:00.000Z',
     situation: null,
     volume_ml: null,
+    photo_data: null,
     created_at: '2025-05-01T12:00:00.000Z',
     ...overrides,
   }
