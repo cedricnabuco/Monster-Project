@@ -27,6 +27,7 @@ def test_consumption_log_naive_datetime_serializes_utc_aware() -> None:
         consumed_at=datetime(2026, 10, 30, 19, 17, 0),  # naive, as from SQLite
         situation=None,
         volume_ml=None,
+        photo_data=None,
         created_at=datetime(2026, 10, 30, 16, 17, 27),  # naive
     )
     dumped = out.model_dump(mode="json")

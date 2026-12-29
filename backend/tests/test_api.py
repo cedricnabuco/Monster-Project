@@ -420,6 +420,58 @@ def test_patch_log_clears_volume_ml(client):
     assert resp.json()["volume_ml"] is None
 
 
+def test_create_log_photo_data_round_trips(client):
+    """A log created with photo_data persists it; omitting it -> null."""
+    monster = make_monster(client)
+    mid = monster["id"]
+    photo = "data:image/png;base64,iVBORw0KGgo="
+
+    with_photo = _create_log(client, mid, photo_data=photo)
+    assert with_photo["photo_data"] == photo
+    fetched = next(l for l in client.get("/api/logs").json() if l["id"] == with_photo["id"])
+    assert fetched["photo_data"] == photo
+
+    without = _create_log(client, mid)
+    assert without["photo_data"] is None
+
+
+def test_patch_log_sets_photo_data(client):
+    """PATCH can attach a photo to an existing log."""
+    monster = make_monster(client)
+    log = _create_log(client, monster["id"])
+    assert log["photo_data"] is None
+    photo = "data:image/png;base64,iVBORw0KGgo="
+
+    resp = client.patch(f"/api/logs/{log['id']}", json={"photo_data": photo})
+    assert resp.status_code == 200
+    assert resp.json()["photo_data"] == photo
+
+
+def test_patch_log_clears_photo_data(client):
+    """PATCH with explicit null removes the photo (back to null)."""
+    monster = make_monster(client)
+    photo = "data:image/png;base64,iVBORw0KGgo="
+    log = _create_log(client, monster["id"], photo_data=photo)
+    assert log["photo_data"] == photo
+
+    resp = client.patch(f"/api/logs/{log['id']}", json={"photo_data": None})
+    assert resp.status_code == 200
+    assert resp.json()["photo_data"] is None
+
+
+def test_patch_log_preserves_photo_data_when_omitted(client):
+    """PATCH that omits photo_data leaves the existing photo intact."""
+    monster = make_monster(client)
+    photo = "data:image/png;base64,iVBORw0KGgo="
+    log = _create_log(client, monster["id"], photo_data=photo)
+
+    resp = client.patch(f"/api/logs/{log['id']}", json={"situation": "updated"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["situation"] == "updated"
+    assert body["photo_data"] == photo
+
+
 def test_patch_log_negative_volume_rejected(client):
     """volume_ml below 0 -> 422, log unchanged."""
     monster = make_monster(client, volume_ml=473)
@@ -685,3 +737,123 @@ def test_review_extreme_stars_accepted(client):
     r7 = client.put(f"/api/monsters/{high}/review", json={"tried": True, "stars": 7})
     assert r7.status_code == 200
     assert r7.json()["stars"] == 7
+
+
+# ─────────────── diary-consumption-photo property tests ───────────────
+# Like the seven-star suite above, each example builds its own isolated client
+# via ``fresh_client()`` so a single @given run can't leak DB state across
+# generated examples. Bumped to 100 examples per the task's minimum.
+_PHOTO_PBT_SETTINGS = settings(
+    max_examples=100,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+
+# base64 alphabet: A-Z a-z 0-9 + / with '=' padding. Generating from this set
+# keeps the payload a plausible data URL body while staying well within
+# ``MAX_PHOTO_DATA_CHARS`` (2,000,000), so the limit never trips here.
+_BASE64_ALPHABET = (
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="
+)
+# A few concrete image MIME subtypes the client may emit; the validator only
+# checks the ``data:image/`` prefix, so varying the subtype exercises it.
+_IMAGE_SUBTYPES = ("jpeg", "png", "webp", "gif")
+
+_valid_photo_data_urls = st.builds(
+    lambda subtype, body: f"data:image/{subtype};base64,{body}",
+    st.sampled_from(_IMAGE_SUBTYPES),
+    st.text(alphabet=_BASE64_ALPHABET, min_size=0, max_size=256),
+)
+
+
+@_PHOTO_PBT_SETTINGS
+@given(photo=_valid_photo_data_urls)
+def test_prop_log_photo_data_round_trips(photo):
+    """Property: a valid photo data URL persists and reads back unchanged.
+
+    **Feature: diary-consumption-photo, Property 2: Round trip da foto na
+    persistência do registro**
+
+    For any valid data URL ``d`` (``data:image/`` prefix, within the size
+    limit), creating a log with ``photo_data = d`` and reading it back (both the
+    create response and GET /logs) returns ``photo_data == d``; creating a log
+    without ``photo_data`` reads back ``None``.
+
+    **Validates: Requirements 2.2, 2.3**
+    """
+    with fresh_client() as client:
+        mid = make_monster(client)["id"]
+
+        # With photo: the create response echoes the exact value...
+        created = _create_log(client, mid, photo_data=photo)
+        assert created["photo_data"] == photo
+        # ...and re-reading via GET /logs returns the same value.
+        fetched = next(
+            log for log in client.get("/api/logs").json() if log["id"] == created["id"]
+        )
+        assert fetched["photo_data"] == photo
+
+        # Without photo: the field is null on create and on read-back.
+        without = _create_log(client, mid)
+        assert without["photo_data"] is None
+        fetched_without = next(
+            log for log in client.get("/api/logs").json() if log["id"] == without["id"]
+        )
+        assert fetched_without["photo_data"] is None
+
+
+# A plausible image data URL body, well within ``MAX_PHOTO_DATA_CHARS`` so the
+# size validator never trips while we vary which logs carry a photo.
+_gallery_photo_data_urls = st.builds(
+    lambda subtype, body: f"data:image/{subtype};base64,{body}",
+    st.sampled_from(_IMAGE_SUBTYPES),
+    st.text(alphabet=_BASE64_ALPHABET, min_size=0, max_size=128),
+)
+
+
+@_PHOTO_PBT_SETTINGS
+@given(
+    # One boolean per log: True -> create it with a photo, False -> without.
+    has_photo_flags=st.lists(st.booleans(), min_size=0, max_size=12),
+    photo=_gallery_photo_data_urls,
+)
+def test_prop_gallery_contains_only_photo_logs(has_photo_flags, photo):
+    """Property 4: the gallery returns exactly the logs that have a photo.
+
+    **Feature: diary-consumption-photo, Property 4: Galeria contém apenas
+    registros com foto**
+
+    For any mix of consumption logs (some with a photo, some without), the
+    gallery endpoint (``GET /api/stats/photos``) returns:
+    (a) exactly as many items as there are logs with a non-null ``photo_data``;
+    (b) no item whose ``photo_data`` is null; and
+    (c) every log that has a photo (identified by its id).
+
+    **Validates: Requirements 7.3**
+    """
+    with fresh_client() as client:
+        mid = make_monster(client)["id"]
+
+        # Create the logs per the generated flags, tracking which ids got a
+        # photo so we can assert the gallery surfaces exactly those.
+        photo_log_ids: set[int] = set()
+        for has_photo in has_photo_flags:
+            if has_photo:
+                created = _create_log(client, mid, photo_data=photo)
+                photo_log_ids.add(created["id"])
+            else:
+                _create_log(client, mid)
+
+        resp = client.get("/api/stats/photos")
+        assert resp.status_code == 200, resp.text
+        gallery = resp.json()
+
+        # (b) No returned item has a null photo_data.
+        assert all(item["photo_data"] is not None for item in gallery)
+
+        returned_ids = {item["id"] for item in gallery}
+        # (a) The count matches the number of logs created with a photo.
+        assert len(gallery) == len(photo_log_ids)
+        assert len(returned_ids) == len(photo_log_ids)  # no duplicates
+        # (c) Every log with a photo appears, and nothing else does.
+        assert returned_ids == photo_log_ids
