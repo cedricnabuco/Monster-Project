@@ -24,6 +24,7 @@ import GamificationCard from '../components/GamificationCard'
 import HeatmapGrid from '../components/HeatmapGrid'
 import HighlightsCard from '../components/HighlightsCard'
 import PeriodSelector from '../components/PeriodSelector'
+import PhotoGallery from '../components/PhotoGallery'
 import RevealOnScroll from '../components/RevealOnScroll'
 import { ErrorState, Loading } from '../components/StateViews'
 import type {
@@ -92,6 +93,9 @@ export default function StatsPage() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Controla a abertura do modal da galeria de fotos de consumo.
+  const [galleryOpen, setGalleryOpen] = useState(false)
 
   // Period-driven data: refetch whenever the selected period changes.
   useEffect(() => {
@@ -162,8 +166,19 @@ export default function StatsPage() {
     <section className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-bold">Estatísticas</h2>
-        <PeriodSelector value={period} onChange={setPeriod} disabled={loading} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => setGalleryOpen(true)}
+          >
+            Galeria de fotos
+          </button>
+          <PeriodSelector value={period} onChange={setPeriod} disabled={loading} />
+        </div>
       </div>
+
+      <PhotoGallery open={galleryOpen} onClose={() => setGalleryOpen(false)} />
 
       {error ? (
         <ErrorState message={error} />

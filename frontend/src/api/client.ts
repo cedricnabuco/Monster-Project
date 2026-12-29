@@ -9,6 +9,7 @@ import type {
   ConsumptionLogUpdate,
   ConsumptionOverTimePoint,
   ExportBundle,
+  GalleryPhoto,
   GamificationOut,
   HeatmapCell,
   Monster,
@@ -178,6 +179,13 @@ export async function getHighlights(period?: StatPeriod): Promise<PeriodHighligh
 
 export async function getHeatmap(period?: StatPeriod): Promise<HeatmapCell[]> {
   const { data } = await api.get<HeatmapCell[]>('/stats/heatmap', periodParams(period))
+  return data
+}
+
+// Consumption photos for the Stats gallery: logs with a photo, most recent
+// first (see GET /stats/photos).
+export async function getGalleryPhotos(): Promise<GalleryPhoto[]> {
+  const { data } = await api.get<GalleryPhoto[]>('/stats/photos')
   return data
 }
 

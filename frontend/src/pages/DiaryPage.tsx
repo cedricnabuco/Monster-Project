@@ -11,6 +11,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import LogEntryForm, { toLocalInputValue } from '../components/LogEntryForm'
 import Modal from '../components/Modal'
 import MonsterSelect from '../components/MonsterSelect'
+import PhotoInput from '../components/PhotoInput'
 import RevealOnScroll from '../components/RevealOnScroll'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import type {
@@ -112,6 +113,7 @@ export default function DiaryPage() {
   const [editSituation, setEditSituation] = useState('')
   const [editVolumeMl, setEditVolumeMl] = useState('')
   const [editConsumedAt, setEditConsumedAt] = useState('')
+  const [editPhotoData, setEditPhotoData] = useState<string | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
   const [savingEdit, setSavingEdit] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
@@ -212,6 +214,7 @@ export default function DiaryPage() {
         situation: null,
         volume_ml: null,
         consumed_at: new Date().toISOString(),
+        photo_data: null,
       })
       setLogs((prev) => [created, ...prev])
       setError(null)
@@ -230,6 +233,7 @@ export default function DiaryPage() {
     setEditSituation(log.situation ?? '')
     setEditVolumeMl(log.volume_ml?.toString() ?? '')
     setEditConsumedAt(toLocalInputValue(new Date(log.consumed_at)))
+    setEditPhotoData(log.photo_data)
     setEditError(null)
   }
 
@@ -265,6 +269,11 @@ export default function DiaryPage() {
     const newConsumedAt = new Date(editConsumedAt).toISOString()
     if (newConsumedAt !== new Date(log.consumed_at).toISOString()) {
       payload.consumed_at = newConsumedAt
+    }
+    // Só envia photo_data quando mudou: nova foto ou remoção (null) de uma foto
+    // que existia antes.
+    if (editPhotoData !== (log.photo_data ?? null)) {
+      payload.photo_data = editPhotoData
     }
 
     setSavingEdit(true)
@@ -304,6 +313,7 @@ export default function DiaryPage() {
         situation: log.situation,
         volume_ml: log.volume_ml,
         consumed_at: new Date().toISOString(),
+        photo_data: null,
       })
       setLogs((prev) => [created, ...prev])
     } catch (err) {
@@ -454,6 +464,7 @@ export default function DiaryPage() {
                         onChange={(e) => setEditConsumedAt(e.target.value)}
                       />
                     </div>
+                    <PhotoInput value={editPhotoData} onChange={setEditPhotoData} />
                     {editError && <p className="text-sm text-red-400">{editError}</p>}
                     <div className="flex justify-end gap-2">
                       <button type="button" className="btn-ghost" onClick={cancelEdit}>
