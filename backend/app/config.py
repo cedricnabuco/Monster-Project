@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     # server-wide offset, not per-client — fine for a personal app.
     LOCAL_DAY_OFFSET_MINUTES: int = -180
 
+    # Maximum length (in characters) accepted for a consumption log's
+    # ``photo_data`` base64 data URL. At ~1.33 chars per byte, 2,000,000
+    # chars allows roughly a 1.5 MB image; larger uploads are rejected by
+    # request validation to keep row sizes bounded.
+    MAX_PHOTO_DATA_CHARS: int = 2_000_000
+
     @field_validator("DATABASE_URL", mode="after")
     @classmethod
     def _normalize_database_url(cls, value: str) -> str:

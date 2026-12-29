@@ -7,6 +7,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 
+from app.config import settings
+
 
 def _to_utc_iso(value: datetime) -> str:
     """Serialize a datetime as a UTC-aware ISO-8601 string.
@@ -49,6 +51,30 @@ def _validate_hex_color(value: str | None) -> str | None:
         raise ValueError(
             "color must be null or a hex string in the form #RRGGBB "
             "(6 hex digits; 3-digit shorthand and color names are rejected)"
+        )
+    return value
+
+
+# ``photo_data`` holds the full image embedded as a base64 data URL
+# (``data:image/<type>;base64,<payload>``). We reject anything that isn't a
+# plausible image data URL and anything larger than ``MAX_PHOTO_DATA_CHARS`` so
+# request validation (not the DB) bounds row size — both surface as HTTP 422.
+_PHOTO_DATA_PREFIX = "data:image/"
+
+
+def _validate_photo_data(value: str | None) -> str | None:
+    """Accept null or an image data URL within the size limit; else reject."""
+    if value is None:
+        return value
+    if not value.startswith(_PHOTO_DATA_PREFIX):
+        raise ValueError(
+            "photo_data must be null or an image data URL starting with "
+            f"{_PHOTO_DATA_PREFIX!r}"
+        )
+    if len(value) > settings.MAX_PHOTO_DATA_CHARS:
+        raise ValueError(
+            f"photo_data exceeds the maximum of {settings.MAX_PHOTO_DATA_CHARS} "
+            "characters"
         )
     return value
 
@@ -128,6 +154,12 @@ class ConsumptionLogCreate(BaseModel):
     situation: str | None = None
     volume_ml: int | None = Field(default=None, ge=0)
     consumed_at: datetime | None = None
+    photo_data: str | None = None
+
+    @field_validator("photo_data")
+    @classmethod
+    def _photo_data_is_valid(cls, value: str | None) -> str | None:
+        return _validate_photo_data(value)
 
 
 class ConsumptionLogUpdate(BaseModel):
@@ -135,6 +167,12 @@ class ConsumptionLogUpdate(BaseModel):
     situation: str | None = Field(default=None, max_length=500)
     volume_ml: int | None = Field(default=None, ge=0)
     consumed_at: datetime | None = None
+    photo_data: str | None = None
+
+    @field_validator("photo_data")
+    @classmethod
+    def _photo_data_is_valid(cls, value: str | None) -> str | None:
+        return _validate_photo_data(value)
 
 
 class ConsumptionLogOut(BaseModel):
@@ -145,6 +183,7 @@ class ConsumptionLogOut(BaseModel):
     consumed_at: UtcDatetime
     situation: str | None
     volume_ml: int | None
+    photo_data: str | None
     created_at: UtcDatetime
 
 
@@ -234,6 +273,24 @@ class PeriodHighlights(BaseModel):
     rare: list[MonsterRef] = []
     debut: list[MonsterRef] = []
     international: list[MonsterRef] = []
+
+
+# ──────────────────────────── Gallery ────────────────────────────
+class GalleryPhotoOut(BaseModel):
+    """A consumption log that carries a photo, labeled with its can's name/color.
+
+    Serialized directly from the labeled rows returned by
+    ``crud.list_gallery_photos`` via attribute access.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    consumed_at: UtcDatetime
+    monster_name: str
+    color: str | None
+    situation: str | None
+    photo_data: str
 
 
 # ──────────────────────── Gamification (Onda 7) ─────────────────────
