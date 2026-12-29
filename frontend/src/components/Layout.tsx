@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { getStreaks } from '../api/client'
 import { useHorizontalSwipe } from '../hooks/useHorizontalSwipe'
@@ -44,6 +44,13 @@ export default function Layout({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
 
+  // Direção da transição de página (item 2.2). 1 = avançando (próxima aba, à
+  // direita) → a nova página entra pela direita; -1 = voltando → entra pela
+  // esquerda. Guardado num ref porque é lido na renderização do wrapper, mas
+  // mudá-lo não precisa, por si só, disparar re-render (o re-render vem da troca
+  // de rota). Inicia em 1 (primeira carga entra pela direita, neutro).
+  const directionRef = useRef<1 | -1>(1)
+
   // Troca para a aba vizinha na direção dada, sem loop: swipe na primeira/última
   // aba não faz nada. Rotas fora da barra (ex.: /monsters/:id) não navegam.
   const goToAdjacentTab = useCallback(
@@ -52,9 +59,23 @@ export default function Layout({ children }: { children: ReactNode }) {
       if (currentIndex === -1) return
       const nextIndex = currentIndex + step
       if (nextIndex < 0 || nextIndex >= TAB_ORDER.length) return
+      directionRef.current = step
       navigate(TAB_ORDER[nextIndex])
     },
     [location.pathname, navigate],
+  )
+
+  // Direção ao tocar numa aba da barra: compara a posição do destino com a da
+  // rota atual em TAB_ORDER. Destino à direita = avançando (1); à esquerda =
+  // voltando (-1). Rotas fora da barra mantêm a direção anterior.
+  const setDirectionForTarget = useCallback(
+    (to: string) => {
+      const from = TAB_ORDER.indexOf(location.pathname)
+      const target = TAB_ORDER.indexOf(to)
+      if (from === -1 || target === -1 || from === target) return
+      directionRef.current = target > from ? 1 : -1
+    },
+    [location.pathname],
   )
 
   const swipeHandlers = useHorizontalSwipe({
@@ -96,8 +117,20 @@ export default function Layout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1 px-4 py-5 pb-24" {...swipeHandlers}>
-        {children}
+      <main className="flex-1 overflow-hidden px-4 py-5 pb-24" {...swipeHandlers}>
+        {/* Transição de página (item 2.2): o wrapper é keyed por pathname, então
+            cada troca de rota remonta e re-dispara a animação de entrada. A
+            direção (entrar pela direita/esquerda) vem de directionRef, definido
+            pelo swipe (goToAdjacentTab) ou pelo toque numa aba
+            (setDirectionForTarget), ficando coerente com o sentido do gesto. */}
+        <div
+          key={location.pathname}
+          className={
+            directionRef.current === 1 ? 'anim-slide-in-right' : 'anim-slide-in-left'
+          }
+        >
+          {children}
+        </div>
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-2xl border-t border-monster-border bg-monster-surface/95 backdrop-blur">
@@ -109,6 +142,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             className={linkClasses}
             aria-label={item.label}
             title={item.label}
+            onClick={() => setDirectionForTarget(item.to)}
           >
             {({ isActive }) => (
               <span className={iconClasses(isActive)}>

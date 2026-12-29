@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listLogs, listMonsters } from '../api/client'
+import { useFlipReorder } from '../hooks/useFlipReorder'
 import PodiumCard, { BRAND_ACCENT, ConsumptionBadge } from '../components/PodiumCard'
 import StarRating from '../components/StarRating'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
@@ -60,6 +61,15 @@ export default function RankingPage() {
   const byConsumption = effectiveCriterion === 'consumption'
   const podium = ranked.slice(0, 3)
   const rest = ranked.slice(3)
+
+  // FLIP (item 2.3): quando o critério/modo muda e os itens trocam de posição,
+  // eles deslizam para o novo lugar. Dois escopos independentes — o pódio (3
+  // cards, ocupa a tela toda) e a lista abaixo —, cada um com suas keys na
+  // ordem atual; cada elemento se registra via register(id).
+  const podiumKeys = useMemo(() => podium.map((m) => String(m.id)), [podium])
+  const registerPodiumFlip = useFlipReorder(podiumKeys)
+  const restKeys = useMemo(() => rest.map((m) => String(m.id)), [rest])
+  const registerFlip = useFlipReorder(restKeys)
 
   // Mensagem de vazio coerente com o modo/critério ativo.
   const emptyMessage = international
@@ -136,12 +146,15 @@ export default function RankingPage() {
         <>
           <div className="flex flex-col gap-3">
             {podium.map((m, index) => (
-              <PodiumCard
-                key={m.id}
-                monster={m}
-                rank={index + 1}
-                consumptionCount={byConsumption ? counts.get(m.id) ?? 0 : null}
-              />
+              // Wrapper com ref para o FLIP medir/animar a posição do card do
+              // pódio quando a ordem muda.
+              <div key={m.id} ref={registerPodiumFlip(String(m.id))}>
+                <PodiumCard
+                  monster={m}
+                  rank={index + 1}
+                  consumptionCount={byConsumption ? counts.get(m.id) ?? 0 : null}
+                />
+              </div>
             ))}
           </div>
 
@@ -154,7 +167,7 @@ export default function RankingPage() {
                 const hasColor = Boolean(m.color)
                 const accent = m.color ?? BRAND_ACCENT
                 return (
-                  <li key={m.id}>
+                  <li key={m.id} ref={registerFlip(String(m.id))}>
                     <Link
                       to={`/monsters/${m.id}`}
                       className="card flex items-center gap-3 transition-colors hover:border-monster-accent hover:shadow-neon"
