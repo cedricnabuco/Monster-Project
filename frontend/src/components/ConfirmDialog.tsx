@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useDialogAnimation } from '../hooks/useDialogAnimation'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -23,6 +24,8 @@ export default function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null)
+  // Mantém o diálogo montado durante a animação de saída (ver hook/Modal).
+  const { rendered, closing, onAnimationEnd } = useDialogAnimation(open)
 
   useEffect(() => {
     if (!open) return
@@ -35,18 +38,23 @@ export default function ConfirmDialog({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open, onCancel])
 
-  if (!open) return null
+  if (!rendered) return null
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 ${
+        closing ? 'anim-overlay-out' : 'anim-overlay-in'
+      }`}
       onClick={onCancel}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-sm rounded-lg border border-monster-border bg-monster-card p-5 shadow-xl"
+        onAnimationEnd={onAnimationEnd}
+        className={`w-full max-w-sm rounded-lg border border-monster-border bg-monster-card p-5 shadow-xl ${
+          closing ? 'anim-modal-out' : 'anim-modal-in'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="text-lg font-bold text-monster-text">{title}</h3>

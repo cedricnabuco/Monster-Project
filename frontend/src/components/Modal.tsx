@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useDialogAnimation } from '../hooks/useDialogAnimation'
 
 interface ModalProps {
   open: boolean
@@ -13,6 +14,10 @@ interface ModalProps {
 // (no overlay) e Escape disparam onClose. O foco inicial vai para o painel.
 export default function Modal({ open, title, onClose, children }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  // Mantém o modal montado durante a animação de saída (ver hook). `closing`
+  // troca as classes de entrada pelas de saída; `onAnimationEnd` desmonta ao
+  // fim da animação do painel.
+  const { rendered, closing, onAnimationEnd } = useDialogAnimation(open)
 
   useEffect(() => {
     if (!open) return
@@ -32,11 +37,13 @@ export default function Modal({ open, title, onClose, children }: ModalProps) {
     }
   }, [open, onClose])
 
-  if (!open) return null
+  if (!rendered) return null
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm ${
+        closing ? 'anim-overlay-out' : 'anim-overlay-in'
+      }`}
       onClick={onClose}
     >
       <div
@@ -45,7 +52,10 @@ export default function Modal({ open, title, onClose, children }: ModalProps) {
         aria-label={title}
         tabIndex={-1}
         ref={panelRef}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-monster-border bg-monster-card p-5 shadow-xl outline-none"
+        onAnimationEnd={onAnimationEnd}
+        className={`max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-monster-border bg-monster-card p-5 shadow-xl outline-none ${
+          closing ? 'anim-modal-out' : 'anim-modal-in'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between gap-3">
