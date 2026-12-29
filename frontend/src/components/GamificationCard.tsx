@@ -1,4 +1,6 @@
 import type { BadgeOut } from '../types'
+import { useScrollProgress } from '../hooks/useScrollProgress'
+import { boostProgress } from '../utils/scrollReveal'
 
 interface GamificationCardProps {
   badges: BadgeOut[]
@@ -30,6 +32,9 @@ function progressPercent(current: number, target: number): number {
 
 function BadgeRow({ badge }: { badge: BadgeOut }) {
   const pct = progressPercent(badge.current, badge.target)
+  // Scroll-linked: a barra cresce conforme a linha sobe da borda de baixo ao
+  // meio da tela, e encolhe ao rolar de volta. Ver useScrollProgress.
+  const [barRef, progress] = useScrollProgress<HTMLDivElement>()
   return (
     <div className={badge.unlocked ? '' : 'opacity-50'}>
       <div className="flex items-start justify-between gap-3">
@@ -44,10 +49,15 @@ function BadgeRow({ badge }: { badge: BadgeOut }) {
           )}
         </span>
       </div>
-      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-monster-border">
+      <div ref={barRef} className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-monster-border">
+        {/* A largura é pct% × progresso-de-scroll (0→1): a barra cresce conforme
+            a linha sobe até o meio da tela e encolhe ao rolar de volta. Sem
+            transition CSS — o valor já vem suavizado (lerp) do hook. */}
         <div
           className="h-full rounded-full bg-monster-accent"
-          style={{ width: `${pct}%` }}
+          // boostProgress faz a barra completar ANTES de a linha chegar ao meio
+          // da tela, para ficar mais tempo cheia/pronta enquanto você rola.
+          style={{ width: `${pct * boostProgress(progress)}%` }}
         />
       </div>
     </div>

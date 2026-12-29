@@ -11,6 +11,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import LogEntryForm, { toLocalInputValue } from '../components/LogEntryForm'
 import Modal from '../components/Modal'
 import MonsterSelect from '../components/MonsterSelect'
+import RevealOnScroll from '../components/RevealOnScroll'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import type {
   ConsumptionLog,
@@ -464,7 +465,10 @@ export default function DiaryPage() {
                     </div>
                   </form>
                 ) : (
-                  <div key={log.id} className="card flex items-center justify-between gap-3">
+                  <RevealOnScroll
+                    key={log.id}
+                    className="card flex items-center justify-between gap-3"
+                  >
                     <div className="flex min-w-0 items-center gap-3">
                       {(() => {
                         // Posição da lata no ranking (#1 = top 1). Latas ainda não
@@ -534,7 +538,7 @@ export default function DiaryPage() {
                         <span>{formatTime(log.consumed_at)}</span>
                       </div>
                     </div>
-                  </div>
+                  </RevealOnScroll>
                 ),
               )}
             </div>

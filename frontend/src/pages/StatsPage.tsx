@@ -5,7 +5,6 @@ import {
   CartesianGrid,
   Cell,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
@@ -19,10 +18,13 @@ import {
   getStatsSummary,
   getStreaks,
 } from '../api/client'
+import ChartReveal from '../components/ChartReveal'
+import { boostProgress } from '../utils/scrollReveal'
 import GamificationCard from '../components/GamificationCard'
 import HeatmapGrid from '../components/HeatmapGrid'
 import HighlightsCard from '../components/HighlightsCard'
 import PeriodSelector from '../components/PeriodSelector'
+import RevealOnScroll from '../components/RevealOnScroll'
 import { ErrorState, Loading } from '../components/StateViews'
 import type {
   BadgeOut,
@@ -54,12 +56,6 @@ function SummaryCard({ label, value }: SummaryCardProps) {
 }
 
 const chartAxis = { stroke: '#8a8a8a', fontSize: 11 }
-const tooltipStyle = {
-  backgroundColor: '#0e0e0e',
-  border: `1px solid ${GRID}`,
-  borderRadius: 8,
-  color: '#e8e8e8',
-}
 
 // The bucket a period aggregates its time series into (mirrors the backend).
 function bucketFor(period: StatPeriod): 'day' | 'week' | 'month' {
@@ -176,7 +172,7 @@ export default function StatsPage() {
       ) : (
         <>
           {summary && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <RevealOnScroll className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <SummaryCard label="Consumos" value={summary.total_consumptions} />
               <SummaryCard
                 label="Provados"
@@ -189,33 +185,57 @@ export default function StatsPage() {
                 label="Recorde de streak"
                 value={streaks ? streaks.best_streak : '—'}
               />
-            </div>
+            </RevealOnScroll>
           )}
 
-          {highlights && <HighlightsCard highlights={highlights} />}
+          {highlights && (
+            <RevealOnScroll>
+              <HighlightsCard highlights={highlights} />
+            </RevealOnScroll>
+          )}
 
+          {/* Barras AMARRADAS AO SCROLL (igual às conquistas): escalamos os
+              VALORES dos dados pelo progresso (0→1) e desligamos a animação
+              nativa do Recharts. As barras crescem conforme você rola até o
+              gráfico e revertem ao voltar. boostProgress faz completarem um
+              pouco antes do meio da tela, ficando prontas por mais tempo. */}
           <div className="card">
             <h3 className="mb-3 font-semibold">Consumos ao longo do tempo</h3>
             {overTime.length === 0 ? (
               <p className="text-sm text-monster-muted">Sem dados ainda.</p>
             ) : (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={overTime}>
-                  <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="day"
-                    tickFormatter={(value: string) => formatBucketTick(value, bucket)}
-                    {...chartAxis}
-                  />
-                  <YAxis allowDecimals={false} {...chartAxis} />
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    cursor={{ fill: 'rgba(57,255,20,0.08)' }}
-                    labelFormatter={(value: string) => formatBucketTick(value, bucket)}
-                  />
-                  <Bar dataKey="count" name="Consumos" fill={ACCENT} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <ChartReveal>
+                {(progress) => {
+                  const p = boostProgress(progress)
+                  const data = overTime.map((d) => ({ ...d, count: d.count * p }))
+                  // Eixo fixo no máximo REAL para o escala não "respirar"
+                  // enquanto as barras crescem; só as barras animam.
+                  const maxCount = Math.max(1, ...overTime.map((d) => d.count))
+                  return (
+                    <ResponsiveContainer width="100%" height={220}>
+                      <BarChart data={data}>
+                        <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
+                        <XAxis
+                          dataKey="day"
+                          tickFormatter={(value: string) => formatBucketTick(value, bucket)}
+                          {...chartAxis}
+                        />
+                        <YAxis allowDecimals={false} domain={[0, maxCount]} {...chartAxis} />
+                        {/* Sem Tooltip: as barras são puramente visuais, não
+                            reagem a clique/toque (no mobile o toque abria a
+                            caixinha + destaque e ficava "preso"). */}
+                        <Bar
+                          dataKey="count"
+                          name="Consumos"
+                          fill={ACCENT}
+                          radius={[4, 4, 0, 0]}
+                          isAnimationActive={false}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )
+                }}
+              </ChartReveal>
             )}
           </div>
 
@@ -224,36 +244,52 @@ export default function StatsPage() {
             {byMonster.length === 0 ? (
               <p className="text-sm text-monster-muted">Sem dados ainda.</p>
             ) : (
-              <ResponsiveContainer
-                width="100%"
-                height={Math.max(220, byMonster.length * 34)}
-              >
-                <BarChart
-                  data={byMonster}
-                  layout="vertical"
-                  margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
-                >
-                  <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
-                  <XAxis type="number" allowDecimals={false} {...chartAxis} />
-                  <YAxis
-                    type="category"
-                    dataKey="monster_name"
-                    width={120}
-                    interval={0}
-                    {...chartAxis}
-                  />
-                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(57,255,20,0.08)' }} />
-                  <Bar dataKey="count" name="Consumos" radius={[0, 4, 4, 0]}>
-                    {byMonster.map((row) => (
-                      <Cell key={row.monster_id} fill={row.color ?? ACCENT} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              <ChartReveal>
+                {(progress) => {
+                  const p = boostProgress(progress)
+                  const data = byMonster.map((d) => ({ ...d, count: d.count * p }))
+                  // Eixo de valor fixo no máximo REAL para a escala não
+                  // "respirar"; só as barras crescem com o scroll.
+                  const maxCount = Math.max(1, ...byMonster.map((d) => d.count))
+                  return (
+                    <ResponsiveContainer
+                      width="100%"
+                      height={Math.max(220, byMonster.length * 34)}
+                    >
+                      <BarChart
+                        data={data}
+                        layout="vertical"
+                        margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
+                      >
+                        <CartesianGrid stroke={GRID} strokeDasharray="3 3" />
+                        <XAxis type="number" allowDecimals={false} domain={[0, maxCount]} {...chartAxis} />
+                        <YAxis
+                          type="category"
+                          dataKey="monster_name"
+                          width={120}
+                          interval={0}
+                          {...chartAxis}
+                        />
+                        {/* Sem Tooltip: barras puramente visuais (ver acima). */}
+                        <Bar
+                          dataKey="count"
+                          name="Consumos"
+                          radius={[0, 4, 4, 0]}
+                          isAnimationActive={false}
+                        >
+                          {data.map((row) => (
+                            <Cell key={row.monster_id} fill={row.color ?? ACCENT} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )
+                }}
+              </ChartReveal>
             )}
           </div>
 
-          <div className="card">
+          <RevealOnScroll className="card">
             <h3 className="mb-3 font-semibold">Cafeína por período</h3>
             {caffeine.length === 0 ? (
               <p className="text-sm text-monster-muted">Sem dados ainda.</p>
@@ -267,11 +303,7 @@ export default function StatsPage() {
                     {...chartAxis}
                   />
                   <YAxis {...chartAxis} />
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    cursor={{ fill: 'rgba(57,255,20,0.08)' }}
-                    labelFormatter={(value: string) => formatBucketTick(value, bucket)}
-                  />
+                  {/* Sem Tooltip: barras puramente visuais (ver acima). */}
                   <Bar
                     dataKey="caffeine_mg"
                     name="Cafeína (mg)"
@@ -281,7 +313,7 @@ export default function StatsPage() {
                 </BarChart>
               </ResponsiveContainer>
             )}
-          </div>
+          </RevealOnScroll>
 
           <div className="card">
             <h3 className="mb-3 font-semibold">Mapa de calor de consumo</h3>

@@ -1,5 +1,40 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { HeatmapCell, StatPeriod } from '../types'
+import { useScrollProgress } from '../hooks/useScrollProgress'
+
+// Animação de entrada do heatmap (item 1.5), amarrada ao SCROLL (scroll-linked).
+// O progresso (0→1) vem da posição da grade na tela; conforme ela sobe da borda
+// de baixo até o meio, as células revelam em cascata e revertem ao rolar de
+// volta. Para não registrar centenas de elementos no scroll, observamos só o
+// CONTÊINER (um hook) e DISTRIBUÍMOS o progresso às células com um pequeno
+// offset por índice — mantendo a cascata ligada ao scroll.
+// IMPORTANTE: o tamanho das células é calculado em JS via ResizeObserver; por
+// isso NÃO animamos layout (width/height/posição), só opacidade+escala.
+
+// Quanto do progresso total cada célula "atrasa" no máximo, criando a cascata.
+// Em p=0 nada visível; a última célula só completa quando o progresso do
+// contêiner passa deste ponto. 0.4 = as células terminam de entrar ao longo dos
+// primeiros 60% do avanço; o resto do caminho mantém tudo visível.
+const CELL_CASCADE_SPREAD = 0.4
+
+// Progresso individual de uma célula dado o progresso do contêiner e a fração
+// posicional da célula (0 = primeira, 1 = última). A célula só começa a revelar
+// depois do seu offset e satura em 1. Resultado em 0..1.
+function cellProgress(containerP: number, frac: number): number {
+  const offset = frac * CELL_CASCADE_SPREAD
+  const span = 1 - CELL_CASCADE_SPREAD
+  if (span <= 0) return containerP >= offset ? 1 : 0
+  const v = (containerP - offset) / span
+  return v <= 0 ? 0 : v >= 1 ? 1 : v
+}
+
+// Estilo da célula a partir do seu progresso: fade + escala (parte menor).
+function cellStyleFor(p: number) {
+  return {
+    opacity: p,
+    transform: `scale(${0.4 + p * 0.6})`,
+  }
+}
 
 interface HeatmapGridProps {
   cells: HeatmapCell[]
@@ -127,11 +162,13 @@ export default function HeatmapGrid({ cells, period }: HeatmapGridProps) {
 function HeatmapStrip({ days, max }: { days: HeatmapCell[]; max: number }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const width = useMeasuredWidth(containerRef)
+  // Scroll-linked: progresso da faixa pela posição na tela.
+  const [revealRef, progress] = useScrollProgress<HTMLDivElement>()
+  const n = days.length
 
   // Quantos quadrados cabem por linha preenchendo a largura: resolvemos o maior
   // `size` (≤ MAX_CELL) tal que ⌈n/linhas⌉ colunas caibam. Começamos com 1
   // linha e aumentamos até o quadrado não passar do teto.
-  const n = days.length
   let rows = 1
   let size = MAX_CELL
   if (width > 0) {
@@ -154,8 +191,9 @@ function HeatmapStrip({ days, max }: { days: HeatmapCell[]; max: number }) {
   const perRow = Math.ceil(n / rows)
 
   return (
-    <div ref={containerRef} className="w-full overflow-hidden">
+    <div ref={revealRef} className="w-full overflow-hidden">
       <div
+        ref={containerRef}
         className="grid"
         style={{
           gap,
@@ -163,18 +201,22 @@ function HeatmapStrip({ days, max }: { days: HeatmapCell[]; max: number }) {
           justifyContent: 'start',
         }}
       >
-        {days.map((cell) => (
-          <div
-            key={cell.day}
-            className="rounded-sm"
-            style={{
-              width: size,
-              height: size,
-              backgroundColor: intensityColor(cell.count, max),
-            }}
-            title={`${cell.day}: ${cell.count} consumo(s)`}
-          />
-        ))}
+        {days.map((cell, i) => {
+          const p = cellProgress(progress, n > 1 ? i / (n - 1) : 0)
+          return (
+            <div
+              key={cell.day}
+              className="rounded-sm"
+              style={{
+                width: size,
+                height: size,
+                backgroundColor: intensityColor(cell.count, max),
+                ...cellStyleFor(p),
+              }}
+              title={`${cell.day}: ${cell.count} consumo(s)`}
+            />
+          )
+        })}
       </div>
     </div>
   )
@@ -213,8 +255,13 @@ function HeatmapColumns({
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const width = useMeasuredWidth(containerRef)
+  // Scroll-linked: progresso da grade pela posição na tela.
+  const [revealRef, progress] = useScrollProgress<HTMLDivElement>()
 
   const cols = columns.length
+  // Total de posições (colunas × 7) para derivar a fração posicional de cada
+  // célula na cascata (esquerda→direita, topo→base).
+  const totalSlots = Math.max(1, cols * 7 - 1)
   // Resolve o lado do quadrado para preencher a largura. gap = GAP_RATIO * lado,
   // então: width = cols*lado + (cols-1)*gap = lado*(cols + (cols-1)*GAP_RATIO).
   // Com width ainda não medida (0), usa um fallback razoável.
@@ -225,8 +272,8 @@ function HeatmapColumns({
   const cellStyle = { width: size, height: size }
 
   return (
-    <div ref={containerRef} className="w-full overflow-hidden">
-      <div className="flex" style={{ gap }}>
+    <div ref={revealRef} className="w-full overflow-hidden">
+      <div ref={containerRef} className="flex" style={{ gap }}>
         {columns.map((week, wi) => (
           <div key={wi} className="flex flex-col" style={{ gap }}>
             {week.map((cell, di) =>
@@ -234,7 +281,11 @@ function HeatmapColumns({
                 <div
                   key={cell.day}
                   className="rounded-sm"
-                  style={{ ...cellStyle, backgroundColor: intensityColor(cell.count, max) }}
+                  style={{
+                    ...cellStyle,
+                    backgroundColor: intensityColor(cell.count, max),
+                    ...cellStyleFor(cellProgress(progress, (wi * 7 + di) / totalSlots)),
+                  }}
                   title={`${cell.day}: ${cell.count} consumo(s)`}
                 />
               ) : (
