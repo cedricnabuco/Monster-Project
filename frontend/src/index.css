@@ -2,9 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ===========================================================================
+   ANIMAÇÕES — convenção (leia antes de debugar algo "sumindo"/"não animando")
+   ---------------------------------------------------------------------------
+   Toda a camada de animação do app vive aqui (keyframes + classes utilitárias
+   `anim-*`) e em pequenos trechos de JS onde o CSS não basta (saída de modal,
+   slide de rota direcional, FLIP do ranking). NÃO há biblioteca de animação:
+   é tudo CSS/Tailwind + JS manual, de propósito (orçamento de bundle).
+
+   Tokens (CSS custom properties em :root):
+     --anim-fast / --anim-base / --anim-slow  → durações
+     --ease-out / --ease-in-out               → curvas
+   Use-os nas classes/keyframes para manter ritmo consistente e permitir
+   ajustar tudo num lugar só.
+
+   Classes utilitárias (defina a animação aplicando a classe no elemento):
+     .anim-spin         giro contínuo (spinner de loading)
+     .anim-modal-in / .anim-modal-out     painel de modal (scale 0.96↔1 + fade)
+     .anim-overlay-in / .anim-overlay-out fundo escurecido do modal (fade)
+     .anim-slide-in-left / .anim-slide-in-right  entrada de rota (slide)
+
+   Animações ligadas ao SCROLL (entrada da cascata do catálogo, heatmap e
+   barras de progresso) NÃO ficam aqui: são calculadas em JS, por posição, em
+   src/hooks/useScrollProgress.ts. O FLIP do ranking idem (useFlipReorder.ts).
+
+   DEBUG — se algo quebrar/sumir:
+     - Saída de modal travada? Ver Modal/ConfirmDialog: a desmontagem espera
+       `onAnimationEnd`; se o nome da animação de saída não casar, nunca
+       desmonta. Os nomes aqui e no componente precisam bater.
+     - Cards/heatmap/barras invisíveis e não revelam ao rolar? É scroll-linked
+       (useScrollProgress): confira se o elemento recebeu a ref do hook e se o
+       estilo (opacity/transform/width) está sendo aplicado a partir do
+       progresso. Em p=0 o elemento fica invisível de propósito.
+   =========================================================================== */
 @layer base {
   :root {
     color-scheme: dark;
+
+    /* Tokens de animação — ver cabeçalho acima. */
+    --anim-fast: 140ms;
+    --anim-base: 240ms;
+    --anim-slow: 360ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   }
 
   @font-face {
@@ -51,7 +91,7 @@
   }
 
   .input {
-    @apply w-full rounded-lg border border-monster-border bg-monster-surface-2 px-3 py-2 text-sm text-monster-text outline-none placeholder:text-monster-muted focus:border-monster-accent;
+    @apply w-full rounded-lg border border-monster-border bg-monster-surface-2 px-3 py-2 text-sm text-monster-text outline-none transition-colors placeholder:text-monster-muted focus:border-monster-accent;
   }
 
   .label {
@@ -112,3 +152,118 @@
       0 0 16px color-mix(in srgb, currentColor 55%, transparent);
   }
 }
+
+/* ===========================================================================
+   Keyframes + classes utilitárias de animação (ver cabeçalho no topo).
+   =========================================================================== */
+@layer utilities {
+  @keyframes anim-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes anim-overlay-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes anim-overlay-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes anim-modal-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes anim-modal-out {
+    from {
+      opacity: 1;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+
+  /* Entrada de rota deslizando. A direção é escolhida por classe (ver 2.2):
+     a página entrando vem da direita (próxima aba) ou da esquerda (anterior). */
+  @keyframes anim-slide-in-right {
+    from {
+      opacity: 0;
+      transform: translateX(40px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes anim-slide-in-left {
+    from {
+      opacity: 0;
+      transform: translateX(-40px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .anim-spin {
+    animation: anim-spin 0.7s linear infinite;
+  }
+
+  .anim-overlay-in {
+    animation: anim-overlay-in var(--anim-fast) var(--ease-out) forwards;
+  }
+
+  .anim-overlay-out {
+    animation: anim-overlay-out var(--anim-base) var(--ease-out) forwards;
+  }
+
+  .anim-modal-in {
+    animation: anim-modal-in var(--anim-base) var(--ease-out) forwards;
+  }
+
+  .anim-modal-out {
+    animation: anim-modal-out var(--anim-base) var(--ease-out) forwards;
+  }
+
+  /* Slide de rota (item 2.2/11): usa a duração "slow" (360ms) e um
+     deslocamento maior (40px) para o movimento ser perceptível — antes a 16px
+     + 240ms passava rápido demais para dar pra ver que deslizava. É um teto
+     fixo; o "acompanhar o dedo" em tempo real fica para a etapa 3. */
+  .anim-slide-in-right {
+    animation: anim-slide-in-right var(--anim-slow) var(--ease-out);
+  }
+
+  .anim-slide-in-left {
+    animation: anim-slide-in-left var(--anim-slow) var(--ease-out);
+  }
+}
+
+/* Nota: NÃO há bloco global de prefers-reduced-motion — é um app pessoal e o
+   dono não usa essa opção (decisão da leva 2, item 20). Os hooks de animação
+   (useDialogAnimation, useFlipReorder) ainda têm guardas INTERNAS que não
+   dependem disso: existem para correção (ex.: desmontar o modal e manter os
+   testes passando quando matchMedia não existe), não como acessibilidade.
+   As animações de entrada ligadas ao scroll vivem em useScrollProgress.ts
+   (JS), não aqui. */
