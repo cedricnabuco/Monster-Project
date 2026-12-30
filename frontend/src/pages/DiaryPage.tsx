@@ -74,27 +74,6 @@ function RestartIcon({ className }: { className?: string }) {
   )
 }
 
-function PencilIcon({ className }: { className?: string }) {
-  return (
-    <svg {...iconProps} className={className}>
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>
-  )
-}
-
-function TrashIcon({ className }: { className?: string }) {
-  return (
-    <svg {...iconProps} className={className}>
-      <path d="M3 6h18" />
-      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-      <path d="M10 11v6" />
-      <path d="M14 11v6" />
-    </svg>
-  )
-}
-
 export default function DiaryPage() {
   const [monsters, setMonsters] = useState<Monster[]>([])
   const [logs, setLogs] = useState<ConsumptionLog[]>([])
@@ -107,8 +86,13 @@ export default function DiaryPage() {
   // Atalho de 1 toque em andamento (id da lata), para spinner + anti-duplo-clique.
   const [quickLoggingId, setQuickLoggingId] = useState<number | null>(null)
 
+  // Modal de detalhe/edição por registro. `viewingId` guarda o log aberto no
+  // modal; `editMode` alterna entre visualização (só leitura) e o formulário de
+  // edição dentro do mesmo modal.
+  const [viewingId, setViewingId] = useState<number | null>(null)
+  const [editMode, setEditMode] = useState(false)
+
   // Per-log edit/delete state.
-  const [editingId, setEditingId] = useState<number | null>(null)
   const [editMonsterId, setEditMonsterId] = useState<number | ''>('')
   const [editSituation, setEditSituation] = useState('')
   const [editVolumeMl, setEditVolumeMl] = useState('')
@@ -227,18 +211,34 @@ export default function DiaryPage() {
     }
   }
 
+  // Abre o modal de detalhe de um registro em modo visualização (só leitura).
+  function openView(log: ConsumptionLog) {
+    setViewingId(log.id)
+    setEditMode(false)
+    setEditError(null)
+  }
+
+  // Fecha o modal e zera o estado de edição associado.
+  function closeModal() {
+    setViewingId(null)
+    setEditMode(false)
+    setEditError(null)
+  }
+
+  // Entra no modo edição dentro do modal, populando os campos com o log atual.
   function startEdit(log: ConsumptionLog) {
-    setEditingId(log.id)
     setEditMonsterId(log.monster_id)
     setEditSituation(log.situation ?? '')
     setEditVolumeMl(log.volume_ml?.toString() ?? '')
     setEditConsumedAt(toLocalInputValue(new Date(log.consumed_at)))
     setEditPhotoData(log.photo_data)
     setEditError(null)
+    setEditMode(true)
   }
 
+  // Cancela a edição e volta ao modo visualização (mantém o modal aberto).
   function cancelEdit() {
-    setEditingId(null)
+    setEditMode(false)
     setEditError(null)
   }
 
@@ -280,7 +280,9 @@ export default function DiaryPage() {
     try {
       const updated = await updateLog(log.id, payload)
       setLogs((prev) => prev.map((l) => (l.id === log.id ? updated : l)))
-      setEditingId(null)
+      // Volta ao modo visualização mantendo o modal aberto; `viewingLog`
+      // reflete o `logs` já atualizado.
+      setEditMode(false)
       setEditError(null)
     } catch (err) {
       console.error('Falha ao atualizar o consumo:', err)
@@ -297,6 +299,8 @@ export default function DiaryPage() {
     try {
       await deleteLog(id)
       setLogs((prev) => prev.filter((l) => l.id !== id))
+      // Se o registro apagado era o aberto no modal, fecha o modal.
+      if (viewingId === id) closeModal()
     } catch (err) {
       console.error('Falha ao apagar o consumo:', err)
       setError('Não foi possível apagar o consumo.')
@@ -332,6 +336,12 @@ export default function DiaryPage() {
     }
     return Object.entries(groups).sort((a, b) => (a[0] < b[0] ? 1 : -1))
   }, [logs])
+
+  // Log aberto no modal (derivado de `logs` para refletir atualizações).
+  const viewingLog = useMemo(
+    () => logs.find((l) => l.id === viewingId) ?? null,
+    [logs, viewingId],
+  )
 
   return (
     <section className="flex flex-col gap-4">
@@ -420,142 +430,219 @@ export default function DiaryPage() {
               >
                 {formatDay(day)}
               </h3>
-              {items.map((log) =>
-                editingId === log.id ? (
-                  <form
-                    key={log.id}
-                    onSubmit={(e) => void handleEditSubmit(e, log)}
-                    className="card flex flex-col gap-3"
+              {items.map((log) => (
+                <RevealOnScroll
+                  key={log.id}
+                  className="card flex items-center justify-between gap-3"
+                >
+                  {/* Região clicável: abre o modal de detalhe/edição. É um
+                      alvo acessível (role=button + teclado); o botão "Tomar de
+                      novo" fica FORA dela para não aninhar elementos
+                      interativos. */}
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Ver consumo de ${
+                      monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`
+                    }`}
+                    onClick={() => openView(log)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        openView(log)
+                      }
+                    }}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-monster-accent"
                   >
-                    <div>
-                      <label className="label">Qual Monster?</label>
-                      <MonsterSelect
-                        monsters={orderedMonsters}
-                        value={editMonsterId}
-                        onChange={(id) => setEditMonsterId(id)}
-                        aria-label="Qual Monster?"
+                    {(() => {
+                      // Posição da lata no ranking (#1 = top 1). Latas ainda não
+                      // avaliadas ficam fora do ranking e não exibem posição.
+                      const rank = rankByMonster.get(log.monster_id)
+                      return rank != null ? (
+                        <span
+                          className="flex-none text-sm font-bold text-monster-accent"
+                          title={`#${rank} no ranking`}
+                        >
+                          #{rank}
+                        </span>
+                      ) : null
+                    })()}
+                    <div className="min-w-0">
+                      <p
+                        className="font-medium"
+                        style={{ color: monsterColor.get(log.monster_id) ?? undefined }}
+                      >
+                        {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
+                      </p>
+                      {log.situation && (
+                        <p className="text-sm text-monster-muted">{log.situation}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-none flex-col items-end gap-2">
+                    <button
+                      type="button"
+                      className="rounded-full border border-monster-border p-2 text-monster-muted hover:border-monster-accent hover:text-monster-accent"
+                      aria-label="Tomar de novo"
+                      title="Tomei de novo"
+                      disabled={repeatingId === log.id}
+                      onClick={() => void handleRepeat(log)}
+                    >
+                      <RestartIcon
+                        className={repeatingId === log.id ? 'animate-spin' : undefined}
                       />
-                    </div>
-                    <div>
-                      <label className="label">Situação</label>
-                      <input
-                        className="input"
-                        value={editSituation}
-                        onChange={(e) => setEditSituation(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="label">Volume (mL)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        className="input"
-                        placeholder="Opcional — usa o volume padrão da lata"
-                        value={editVolumeMl}
-                        onChange={(e) => setEditVolumeMl(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="label">Quando</label>
-                      <input
-                        type="datetime-local"
-                        className="input"
-                        value={editConsumedAt}
-                        onChange={(e) => setEditConsumedAt(e.target.value)}
-                      />
-                    </div>
-                    <PhotoInput value={editPhotoData} onChange={setEditPhotoData} />
-                    {editError && <p className="text-sm text-red-400">{editError}</p>}
-                    <div className="flex justify-end gap-2">
-                      <button type="button" className="btn-ghost" onClick={cancelEdit}>
-                        Cancelar
-                      </button>
-                      <button type="submit" className="btn-primary" disabled={savingEdit}>
-                        {savingEdit ? 'Salvando…' : 'Salvar'}
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <RevealOnScroll
-                    key={log.id}
-                    className="card flex items-center justify-between gap-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
+                    </button>
+                    <div className="flex items-center gap-2 text-sm text-monster-muted">
                       {(() => {
-                        // Posição da lata no ranking (#1 = top 1). Latas ainda não
-                        // avaliadas ficam fora do ranking e não exibem posição.
-                        const rank = rankByMonster.get(log.monster_id)
-                        return rank != null ? (
-                          <span
-                            className="flex-none text-sm font-bold text-monster-accent"
-                            title={`#${rank} no ranking`}
-                          >
-                            #{rank}
-                          </span>
-                        ) : null
+                        // Effective volume: the log override wins, otherwise the
+                        // monster's default can volume.
+                        const effective = log.volume_ml ?? monsterVolume.get(log.monster_id) ?? null
+                        return effective != null ? <span>{effective} mL</span> : null
                       })()}
-                      <div className="min-w-0">
-                        <p
-                          className="font-medium"
-                          style={{ color: monsterColor.get(log.monster_id) ?? undefined }}
-                        >
-                          {monsterName.get(log.monster_id) ?? `Monster #${log.monster_id}`}
-                        </p>
-                        {log.situation && (
-                          <p className="text-sm text-monster-muted">{log.situation}</p>
-                        )}
-                      </div>
+                      <span>{formatTime(log.consumed_at)}</span>
                     </div>
-                    <div className="flex flex-none flex-col items-end gap-2">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          className="rounded-full border border-monster-border p-2 text-monster-muted hover:border-monster-accent hover:text-monster-accent"
-                          aria-label="Tomar de novo"
-                          title="Tomei de novo"
-                          disabled={repeatingId === log.id}
-                          onClick={() => void handleRepeat(log)}
-                        >
-                          <RestartIcon
-                            className={repeatingId === log.id ? 'animate-spin' : undefined}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded-full border border-monster-border p-2 text-monster-muted hover:border-monster-accent hover:text-monster-accent"
-                          aria-label="Editar consumo"
-                          title="Editar"
-                          onClick={() => startEdit(log)}
-                        >
-                          <PencilIcon />
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded-full border border-red-400/60 p-2 text-red-400 hover:border-red-300 hover:text-red-300"
-                          aria-label="Apagar consumo"
-                          title="Apagar"
-                          onClick={() => setDeletingId(log.id)}
-                        >
-                          <TrashIcon />
-                        </button>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-monster-muted">
-                        {(() => {
-                          // Effective volume: the log override wins, otherwise the
-                          // monster's default can volume.
-                          const effective = log.volume_ml ?? monsterVolume.get(log.monster_id) ?? null
-                          return effective != null ? <span>{effective} mL</span> : null
-                        })()}
-                        <span>{formatTime(log.consumed_at)}</span>
-                      </div>
-                    </div>
-                  </RevealOnScroll>
-                ),
-              )}
+                  </div>
+                </RevealOnScroll>
+              ))}
             </div>
           ))}
         </div>
       )}
+
+      <Modal open={viewingId !== null} title="Consumo" onClose={closeModal}>
+        {viewingLog &&
+          (editMode ? (
+            <form
+              onSubmit={(e) => void handleEditSubmit(e, viewingLog)}
+              className="flex flex-col gap-3"
+            >
+              <div>
+                <label className="label">Qual Monster?</label>
+                <MonsterSelect
+                  monsters={orderedMonsters}
+                  value={editMonsterId}
+                  onChange={(id) => setEditMonsterId(id)}
+                  aria-label="Qual Monster?"
+                />
+              </div>
+              <div>
+                <label className="label">Situação</label>
+                <input
+                  className="input"
+                  value={editSituation}
+                  onChange={(e) => setEditSituation(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label">Volume (mL)</label>
+                <input
+                  type="number"
+                  min={0}
+                  className="input"
+                  placeholder="Opcional — usa o volume padrão da lata"
+                  value={editVolumeMl}
+                  onChange={(e) => setEditVolumeMl(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label">Quando</label>
+                <input
+                  type="datetime-local"
+                  className="input"
+                  value={editConsumedAt}
+                  onChange={(e) => setEditConsumedAt(e.target.value)}
+                />
+              </div>
+              <PhotoInput value={editPhotoData} onChange={setEditPhotoData} />
+              {editError && <p className="text-sm text-red-400">{editError}</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn-ghost" onClick={cancelEdit}>
+                  Cancelar
+                </button>
+                <button type="submit" className="btn-primary" disabled={savingEdit}>
+                  {savingEdit ? 'Salvando…' : 'Salvar'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                {(() => {
+                  const rank = rankByMonster.get(viewingLog.monster_id)
+                  return rank != null ? (
+                    <span
+                      className="flex-none text-sm font-bold text-monster-accent"
+                      title={`#${rank} no ranking`}
+                    >
+                      #{rank}
+                    </span>
+                  ) : null
+                })()}
+                <p
+                  className="text-lg font-medium"
+                  style={{ color: monsterColor.get(viewingLog.monster_id) ?? undefined }}
+                >
+                  {monsterName.get(viewingLog.monster_id) ??
+                    `Monster #${viewingLog.monster_id}`}
+                </p>
+              </div>
+
+              <dl className="flex flex-col gap-2 text-sm">
+                {viewingLog.situation && (
+                  <div>
+                    <dt className="text-monster-muted">Situação</dt>
+                    <dd className="text-monster-text">{viewingLog.situation}</dd>
+                  </div>
+                )}
+                {(() => {
+                  const effective =
+                    viewingLog.volume_ml ??
+                    monsterVolume.get(viewingLog.monster_id) ??
+                    null
+                  return effective != null ? (
+                    <div>
+                      <dt className="text-monster-muted">Volume</dt>
+                      <dd className="text-monster-text">{effective} mL</dd>
+                    </div>
+                  ) : null
+                })()}
+                <div>
+                  <dt className="text-monster-muted">Quando</dt>
+                  <dd className="text-monster-text">
+                    {formatDay(toLocalDayKey(viewingLog.consumed_at))} às{' '}
+                    {formatTime(viewingLog.consumed_at)}
+                  </dd>
+                </div>
+              </dl>
+
+              {viewingLog.photo_data && (
+                <img
+                  src={viewingLog.photo_data}
+                  alt="Foto do consumo"
+                  className="max-h-64 w-full rounded-md object-contain"
+                />
+              )}
+
+              <div className="mt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="btn-primary bg-red-600 hover:bg-red-500"
+                  onClick={() => setDeletingId(viewingLog.id)}
+                >
+                  Apagar
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  aria-label="Editar consumo"
+                  onClick={() => startEdit(viewingLog)}
+                >
+                  Editar
+                </button>
+              </div>
+            </div>
+          ))}
+      </Modal>
 
       <ConfirmDialog
         open={deletingId !== null}
