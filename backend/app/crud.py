@@ -218,6 +218,8 @@ def create_log(
     payload = data.model_dump(exclude_unset=True)
     if payload.get("consumed_at") is None:
         payload.pop("consumed_at", None)
+    # photo_data is optional; `**payload` carries it when the client sent it,
+    # and it stays NULL otherwise (column is nullable).
     log = models.ConsumptionLog(**payload)
     db.add(log)
     db.commit()
@@ -273,6 +275,37 @@ def all_logs(db: Session) -> list[models.ConsumptionLog]:
 def all_reviews(db: Session) -> list[models.Review]:
     stmt = select(models.Review).order_by(models.Review.monster_id)
     return list(db.scalars(stmt).all())
+
+
+# ──────────────────────────── Gallery ────────────────────────────
+def list_gallery_photos(db: Session):
+    """Consumption logs that carry a photo, newest first (for the gallery).
+
+    Selects only logs whose ``photo_data`` is non-null, joining ``monsters`` to
+    carry the can's ``name``/``color``. Ordered by ``consumed_at`` descending
+    with ``id`` descending as the tiebreaker so same-instant logs are stable.
+
+    Returns the raw labeled rows (each with ``id``, ``consumed_at``,
+    ``monster_name``, ``color``, ``situation``, ``photo_data``), which
+    ``schemas.GalleryPhotoOut`` can serialize directly via attribute access.
+    """
+    stmt = (
+        select(
+            models.ConsumptionLog.id,
+            models.ConsumptionLog.consumed_at,
+            models.Monster.name.label("monster_name"),
+            models.Monster.color,
+            models.ConsumptionLog.situation,
+            models.ConsumptionLog.photo_data,
+        )
+        .join(models.Monster, models.Monster.id == models.ConsumptionLog.monster_id)
+        .where(models.ConsumptionLog.photo_data.isnot(None))
+        .order_by(
+            models.ConsumptionLog.consumed_at.desc(),
+            models.ConsumptionLog.id.desc(),
+        )
+    )
+    return db.execute(stmt).all()
 
 
 # ──────────────────────────── Stats ────────────────────────────

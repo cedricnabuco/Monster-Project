@@ -45,6 +45,7 @@ const sourceLog: ConsumptionLog = {
   consumed_at: '2025-05-01T12:00:00.000Z',
   situation: 'na academia',
   volume_ml: 500,
+  photo_data: null,
   created_at: '2025-05-01T12:00:00.000Z',
 }
 
@@ -91,6 +92,7 @@ describe('DiaryPage — "Tomei de novo"', () => {
       situation: 'na academia',
       volume_ml: 500,
       consumed_at: NOW,
+      photo_data: null,
     })
   })
 

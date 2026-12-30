@@ -81,3 +81,8 @@ def by_week(db: Session = Depends(get_db)) -> list:
 @router.get("/streaks", response_model=schemas.StreakInfo)
 def streaks(db: Session = Depends(get_db)) -> schemas.StreakInfo:
     return crud.streaks(db)
+
+
+@router.get("/photos", response_model=list[schemas.GalleryPhotoOut])
+def photos(db: Session = Depends(get_db)) -> list:
+    return crud.list_gallery_photos(db)

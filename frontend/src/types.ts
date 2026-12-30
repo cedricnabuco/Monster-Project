@@ -60,6 +60,9 @@ export interface ConsumptionLog {
   situation: string | null
   // Override volume (mL) for this log; null falls back to the monster default.
   volume_ml: number | null
+  // Optional per-log photo as a base64 data URL ("data:image/...;base64,...")
+  // or null when none was attached.
+  photo_data: string | null
   created_at: string
 }
 
@@ -68,16 +71,29 @@ export interface ConsumptionLogCreate {
   situation?: string | null
   volume_ml?: number | null
   consumed_at?: string | null
+  photo_data?: string | null
 }
 
 export interface ConsumptionLogUpdate {
   // monster_id/consumed_at are never nulled (backing NOT NULL columns); omit to
-  // leave unchanged. `situation` and `volume_ml` are nullable and may be
-  // cleared (sent as null).
+  // leave unchanged. `situation`, `volume_ml` and `photo_data` are nullable and
+  // may be cleared (sent as null).
   monster_id?: number
   situation?: string | null
   volume_ml?: number | null
   consumed_at?: string
+  photo_data?: string | null
+}
+
+// A consumption photo for the Stats gallery (GET /stats/photos). Mirrors the
+// backend `GalleryPhotoOut`; `photo_data` is always present (non-null) here.
+export interface GalleryPhoto {
+  id: number
+  consumed_at: string
+  monster_name: string
+  color: string | null
+  situation: string | null
+  photo_data: string
 }
 
 export interface StatsSummary {

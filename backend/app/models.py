@@ -87,6 +87,9 @@ class ConsumptionLog(Base):
     )
     situation: Mapped[str | None] = mapped_column(Text, nullable=True)
     volume_ml: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Base64 data URL of an optional photo attached to this log entry
+    # (e.g. "data:image/jpeg;base64,..."), or null when no photo was attached.
+    photo_data: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

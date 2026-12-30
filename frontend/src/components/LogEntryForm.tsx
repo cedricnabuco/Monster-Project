@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import MonsterSelect from './MonsterSelect'
+import PhotoInput from './PhotoInput'
 import type { ConsumptionLogCreate, Monster } from '../types'
 
 // Converte um Date para o valor de um <input type="datetime-local"> no fuso
@@ -29,6 +30,7 @@ export default function LogEntryForm({ monsters, onSubmit }: LogEntryFormProps) 
   const [situation, setSituation] = useState('')
   const [volumeMl, setVolumeMl] = useState('')
   const [consumedAt, setConsumedAt] = useState(toLocalInputValue(new Date()))
+  const [photoData, setPhotoData] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
@@ -41,12 +43,14 @@ export default function LogEntryForm({ monsters, onSubmit }: LogEntryFormProps) 
         situation: situation.trim() || null,
         volume_ml: volumeMl.trim() === '' ? null : Number(volumeMl),
         consumed_at: new Date(consumedAt).toISOString(),
+        photo_data: photoData,
       })
-      // Reset: mantém a lata selecionada, limpa situação/volume e volta o
+      // Reset: mantém a lata selecionada, limpa situação/volume/foto e volta o
       // "quando" para agora.
       setSituation('')
       setVolumeMl('')
       setConsumedAt(toLocalInputValue(new Date()))
+      setPhotoData(null)
     } finally {
       setSubmitting(false)
     }
@@ -95,6 +99,9 @@ export default function LogEntryForm({ monsters, onSubmit }: LogEntryFormProps) 
           value={consumedAt}
           onChange={(e) => setConsumedAt(e.target.value)}
         />
+      </div>
+      <div>
+        <PhotoInput value={photoData} onChange={setPhotoData} />
       </div>
       <button
         type="submit"
