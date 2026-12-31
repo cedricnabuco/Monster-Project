@@ -101,6 +101,31 @@ Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
 ## 📦 Lotes de implementação (linha do tempo)
 
+### Lote 14 — Tela de senha (cadeado de UI) e reorganização da raiz
+
+Dois ajustes fora das ondas do plano: um gate de senha na entrada do app e uma
+arrumação da estrutura de pastas do repositório.
+
+- **Cadeado de senha (`PasswordGate`)** — o `App.tsx` passou a cobrir o app com uma
+  tela de senha antes de liberar as rotas. A senha vem de `VITE_APP_PASSWORD` (lida no
+  build do Vite); ao acertar, o desbloqueio é **lembrado por 30 dias** neste dispositivo
+  via `localStorage` (`utils/authGate.ts`: `isUnlocked`/`unlock`/`lock`, chave
+  `monster.auth.unlocked` guardando o instante de expiração) e um botão **Sair** remove o
+  marcador, voltando a pedir a senha. O estado de desbloqueio é compartilhado por um
+  contexto leve (`components/LockContext.ts`). **É apenas um cadeado de UI** (uso
+  pessoal): a senha vive no bundle do cliente e a API continua aberta — não é proteção de
+  dados, e isso está anotado no próprio módulo. Falhas de `localStorage` caem no fallback
+  seguro (volta a pedir senha). Testes novos: `App.test.tsx`, `PasswordGate.test.tsx` e
+  `authGate.test.ts`.
+- **Reorganização da raiz do repositório** — a primeira página do repo ficou mais enxuta
+  sem quebrar caminhos: `docker-compose.yml` foi para `infra/` (com `build: ../backend`);
+  `start-app.bat`/`start-app.ps1` foram para `scripts/` (o `.ps1` resolve a raiz subindo
+  um nível, `$Root = Split-Path -Parent $ScriptDir`); a fonte da marca saiu de
+  `monster FONT/` para `assets/font/` (removido o lixo AppleDouble `._*`); e
+  `BACKLOG.md`/`CHANGELOG.md` foram para `docs/`. Os links relativos entre os `.md` e a
+  árvore de estrutura no README foram ajustados. Comandos novos: QA local por
+  `scripts/start-app.bat`; Docker por `docker compose -f infra/docker-compose.yml up --build`.
+
 ### Lote 13 — Onda 7 do plano: metas e conquistas (gamificação)
 
 Sétima onda do [PLANO.md](./PLANO.md). Entregou as **Tasks 20, 21 e 22**: catálogo

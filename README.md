@@ -35,6 +35,10 @@ diário de consumo e um painel de estatísticas que evolui a cada registro.
   (quantidade por sabor, consumo ao longo do tempo, **consumo por semana** em barras,
   cafeína acumulada, **volume total (mL)** consumido, favoritos...). Agregações por dia
   (e por semana) usam o **dia local** (mesmo critério do diário).
+- **Tela de senha** — cadeado de UI na entrada do app: pede uma senha
+  (`VITE_APP_PASSWORD`) antes de liberar as telas, com opção **"lembrar por 30 dias"**
+  neste dispositivo e um botão **Sair** que volta a bloquear. É só um cadeado visual para
+  uso pessoal — a senha vive no bundle e a API continua aberta, não é proteção de dados.
 
 > 💡 As ideias futuras e o backlog do projeto estão em
 > [docs/BACKLOG.md](./docs/BACKLOG.md).
@@ -44,7 +48,7 @@ diário de consumo e um painel de estatísticas que evolui a cada registro.
 ## 🧱 Arquitetura e tecnologias
 
 Decisões tomadas para um app **pessoal, de um único usuário**, barato de hospedar,
-com persistência, back-up em nuvem, exportação de dados e portável para o celular.
+com persistência, back-up em nuvem e portável para o celular.
 
 ### Formato do app: PWA
 
@@ -86,8 +90,10 @@ Graças ao SQLAlchemy, o código é o mesmo nos dois ambientes — muda só a co
 ### Persistência, back-up e exportação
 
 - **Persistência:** banco PostgreSQL (ou SQLite em dev).
-- **Exportar dados:** endpoints `GET /api/export/json` e `GET /api/export/csv` com catálogo
-  (monsters), avaliações (reviews) e registros (logs).
+- **Exportar dados (congelado ❄️):** os endpoints `GET /api/export/json` e
+  `GET /api/export/csv` (catálogo, avaliações e registros) continuam no backend, mas o
+  botão foi **removido da UI** por decisão de uso. Dá para descongelar replugando o
+  gatilho nas Estatísticas (ver [docs/BACKLOG.md](./docs/BACKLOG.md)).
 - **Back-up em nuvem:** (1) banco gerenciado com back-up automático e (2) dump
   periódico enviado para um storage de objetos. Se o celular for perdido, os dados
   permanecem na nuvem — o celular é só uma janela para eles.

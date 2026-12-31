@@ -1,5 +1,6 @@
 # Monster Project — backend + PostgreSQL for the SQLite -> Postgres path.
-# Local dev can still use SQLite directly (see README "Como rodar").
+# Local dev can still use SQLite directly (run the backend without Docker,
+# e.g. via scripts/start-app.ps1).
 # Bring everything up (from the repo root):
 #   docker compose -f infra/docker-compose.yml up --build
 services:

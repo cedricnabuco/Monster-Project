@@ -39,6 +39,11 @@ português.
 Header fixo no topo (título + indicador de streak quando ativo) e navbar inferior
 fixa com **4 abas** (ícones): **Catálogo**, **Ranking**, **Diário**, **Stats**.
 
+Antes das abas, um **cadeado de senha** (`PasswordGate`) cobre o app até destravar
+com a senha (`VITE_APP_PASSWORD`); com "lembrar por 30 dias" ele não pede de novo
+no dispositivo, e um botão **Sair** volta a bloquear. É só um cadeado de UI (uso
+pessoal), não proteção de dados.
+
 ---
 
 ## Telas
