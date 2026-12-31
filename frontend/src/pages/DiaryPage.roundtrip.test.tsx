@@ -111,7 +111,8 @@ describe('DiaryPage round-trip de fuso — edição sem drift', () => {
     const { getByLabelText, getByText } = render(<DiaryPage />)
     await flushPromises()
 
-    // Abre o formulário de edição.
+    // Abre o modal (clique no card) e entra em edição.
+    fireEvent.click(getByLabelText('Ver consumo de Ultra Peachy Keen'))
     fireEvent.click(getByLabelText('Editar consumo'))
 
     // Salva sem tocar em nenhum campo.
@@ -130,6 +131,7 @@ describe('DiaryPage round-trip de fuso — edição sem drift', () => {
     const { getByLabelText, getByText, container } = render(<DiaryPage />)
     await flushPromises()
 
+    fireEvent.click(getByLabelText('Ver consumo de Ultra Peachy Keen'))
     fireEvent.click(getByLabelText('Editar consumo'))
 
     const whenInput = container.querySelector(

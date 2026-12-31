@@ -91,7 +91,7 @@ afterEach(() => {
   cleanup()
 })
 
-describe('DiaryPage — edição inline com foto', () => {
+describe('DiaryPage — edição com foto (via modal)', () => {
   // Validates: Requirements 3.1, 3.3
   it('trocar a foto envia o novo photo_data no PATCH', async () => {
     fileToResizedDataUrl.mockResolvedValue(NEW_PHOTO)
@@ -100,7 +100,9 @@ describe('DiaryPage — edição inline com foto', () => {
     const { getByLabelText, getByText, container } = render(<DiaryPage />)
     await flushPromises()
 
-    // Abre a edição inline; a foto atual deve estar na prévia (3.1).
+    // Abre o modal (clicando no card) e entra em edição; a foto atual deve
+    // estar na prévia do PhotoInput (3.1).
+    fireEvent.click(getByLabelText('Ver consumo de Mango Loco'))
     fireEvent.click(getByLabelText('Editar consumo'))
     const preview = container.querySelector<HTMLImageElement>('img')
     expect(preview?.getAttribute('src')).toBe(EXISTING_PHOTO)
@@ -125,9 +127,10 @@ describe('DiaryPage — edição inline com foto', () => {
     const { getByLabelText, getByText } = render(<DiaryPage />)
     await flushPromises()
 
+    fireEvent.click(getByLabelText('Ver consumo de Mango Loco'))
     fireEvent.click(getByLabelText('Editar consumo'))
 
-    // "Remover" descarta a foto atual (edição inline → photo_data null).
+    // "Remover" descarta a foto atual (edição → photo_data null).
     fireEvent.click(getByText('Remover'))
     await flushPromises()
 
@@ -147,6 +150,7 @@ describe('DiaryPage — edição inline com foto', () => {
     const { getByLabelText, getByText } = render(<DiaryPage />)
     await flushPromises()
 
+    fireEvent.click(getByLabelText('Ver consumo de Mango Loco'))
     fireEvent.click(getByLabelText('Editar consumo'))
     fireEvent.click(getByText('Salvar'))
     await flushPromises()
