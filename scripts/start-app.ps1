@@ -30,9 +30,10 @@ if (-not $isAdmin) {
 }
 
 # ---------------------------------------------------------------------------
-# 2) Localizar a raiz do projeto (pasta deste script)
+# 2) Localizar a raiz do projeto (pasta-pai deste script; o script vive em scripts/)
 # ---------------------------------------------------------------------------
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Root = Split-Path -Parent $ScriptDir
 $Backend = Join-Path $Root 'backend'
 $Frontend = Join-Path $Root 'frontend'
 

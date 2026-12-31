@@ -4,8 +4,8 @@
 > propositalmente leve: serve para passar a ideia geral do projeto e ser fácil
 > de ajustar.
 >
-> Irmãos: [README](../README.md) · [CHANGELOG](../CHANGELOG.md) ·
-> [BACKLOG](../BACKLOG.md) · [PLANO](./PLANO.md).
+> Irmãos: [README](../README.md) · [CHANGELOG](./CHANGELOG.md) ·
+> [BACKLOG](./BACKLOG.md) · [PLANO](./PLANO.md).
 
 ---
 

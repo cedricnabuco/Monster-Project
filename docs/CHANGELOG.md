@@ -4,7 +4,7 @@ Este documento registra **tudo que já foi feito** no projeto: funcionalidades
 entregues, correções, migrações de banco e decisões de arquitetura já consolidadas.
 
 > As **ideias futuras e o backlog** ficam no [BACKLOG.md](./BACKLOG.md).
-> As instruções de uso e a visão geral do app ficam no [README.md](./README.md).
+> As instruções de uso e a visão geral do app ficam no [README.md](../README.md).
 > Aqui fica o registro do que já está pronto — uma linha do tempo do que foi construído.
 
 ---
@@ -103,7 +103,7 @@ Ranking, streaks e estatísticas derivam de `Review` e `ConsumptionLog`.
 
 ### Lote 13 — Onda 7 do plano: metas e conquistas (gamificação)
 
-Sétima onda do [PLANO.md](./docs/PLANO.md). Entregou as **Tasks 20, 21 e 22**: catálogo
+Sétima onda do [PLANO.md](./PLANO.md). Entregou as **Tasks 20, 21 e 22**: catálogo
 de metas/badges, motor de progresso + endpoint + card na StatsPage, e persistência
 revogável da **data** de desbloqueio. Foi construída em duas fases (motor sem estado
 primeiro, persistência depois), ambas com testes verdes.
@@ -135,7 +135,7 @@ primeiro, persistência depois), ambas com testes verdes.
 
 ### Lote 12 — Onda 6 do plano: ranking internacional (botão toggle + alternância de critério)
 
-Sexta onda do [PLANO.md](./docs/PLANO.md). Entregou a **Task 18** (ranking internacional
+Sexta onda do [PLANO.md](./PLANO.md). Entregou a **Task 18** (ranking internacional
 com alternância de critério); a **Task 19 (Wishlist)** foi **descartada** por decisão do
 usuário e permanece marcada como `[~]` no plano. Toda a entrega é **front-end** — nenhum
 endpoint novo nem migração Alembic (as migrações seguem em `0005`).
@@ -195,12 +195,12 @@ endpoint novo nem migração Alembic (as migrações seguem em `0005`).
   internacional e reaparecimento do seletor ao voltar ao nacional). Verificação no
   `frontend/`: `npm run test` (**128 passando**, 19 suites), `npm run lint` (0 erros; 3
   warnings pré-existentes do baseline em `LogEntryForm`/`DiaryPage`) e `npm run build`
-  (ok). (Task 18 marcada como `[x]` no [PLANO.md](./docs/PLANO.md); Task 19 permanece
+  (ok). (Task 18 marcada como `[x]` no [PLANO.md](./PLANO.md); Task 19 permanece
   `[~]`.)
 
 ### Lote 11 — Onda 5 do plano: exportação implementada e depois CONGELADA ❄️
 
-Quinta onda do [PLANO.md](./docs/PLANO.md). Começou enxugada num refino (conteúdo do
+Quinta onda do [PLANO.md](./PLANO.md). Começou enxugada num refino (conteúdo do
 export mantido, importação adiada) e entregou um botão único "Exportar" (dropdown
 JSON/CSV). Ao experimentar a feature, porém, o usuário decidiu que **não a usaria** e
 pediu para **congelar** a Onda 5: o botão foi **removido da UI**. A onda não foi
@@ -228,12 +228,12 @@ descartada — fica marcada para **descongelar** numa fase futura (anotado no
   `npx vitest --run` (108 passando, 16 suites — os 8 casos do `ExportMenu` continuam
   válidos testando o componente isolado), `npm run lint` (0 erros; 3 warnings
   pré-existentes do baseline em `LogEntryForm`/`DiaryPage`) e `npm run build` (ok). (Tasks
-  16 e 17 marcadas como `[~]` no [PLANO.md](./docs/PLANO.md); Onda 5 sinalizada como
+  16 e 17 marcadas como `[~]` no [PLANO.md](./PLANO.md); Onda 5 sinalizada como
   congelada no plano e no backlog.)
 
 ### Lote 8 — Onda 2 do plano: catálogo mais rico (filtros, ordenação e "não experimentado")
 
-Segunda onda do [PLANO.md](./docs/PLANO.md) (Tasks 4, 5 e 6), toda **client-side** —
+Segunda onda do [PLANO.md](./PLANO.md) (Tasks 4, 5 e 6), toda **client-side** —
 `/monsters` já traz todas as latas com o `review` embutido.
 
 - **Filtros e busca no catálogo (Task 4)** — barra de filtros acima da grade com busca
@@ -287,7 +287,7 @@ Segunda onda do [PLANO.md](./docs/PLANO.md) (Tasks 4, 5 e 6), toda **client-side
   `name`): a 1ª execução insere 28 e a 2ª insere 0. Novo módulo de testes
   `backend/tests/test_seed.py` cobre idempotência, cor hex + país e presença de internacionais.
   Sem mudança de schema/migração (todos os campos já existiam). (Task 7 marcada como concluída
-  no [PLANO.md](./docs/PLANO.md).)
+  no [PLANO.md](./PLANO.md).)
 - **Toggle "modo internacional" no catálogo** — um único botão no topo do catálogo alterna, em
   modo toggle, entre o modo **normal** (padrão: só latas **nacionais**, `country === "Brasil"`) e
   o **modo internacional** (só **internacionais**, `country !== "Brasil"`, incluindo `country`
@@ -300,7 +300,7 @@ Segunda onda do [PLANO.md](./docs/PLANO.md) (Tasks 4, 5 e 6), toda **client-side
 
 ### Lote 9 — Onda 3 do plano: novo fluxo de registrar no diário (modal + atalhos)
 
-Terceira onda do [PLANO.md](./docs/PLANO.md) (Tasks 8, 9 e 10), toda **front-end** —
+Terceira onda do [PLANO.md](./PLANO.md) (Tasks 8, 9 e 10), toda **front-end** —
 `POST /logs` e o shape do payload ficaram intocados.
 
 - **Desenho do fluxo (Task 8)** — decisões de UX fechadas e registradas no `PLANO.md`
@@ -330,11 +330,11 @@ Terceira onda do [PLANO.md](./docs/PLANO.md) (Tasks 8, 9 e 10), toda **front-end
   novas dependências. Verificação no `frontend/`: `npm run build` (ok) e `npx vitest --run`
   (90 passando, 12 suites), incluindo testes novos para `topMonstersForQuickLog` e o
   atalho de 1 toque na UI (`DiaryPage.quicklog.test.tsx`). (Tasks 9 e 10 marcadas como
-  concluídas no [PLANO.md](./docs/PLANO.md); Task 8 marcada como feita.)
+  concluídas no [PLANO.md](./PLANO.md); Task 8 marcada como feita.)
 
 ### Lote 10 — Onda 4 do plano: estatísticas mais ricas (período, cores, heatmap e destaques)
 
-Quarta onda do [PLANO.md](./docs/PLANO.md) (Tasks 11–15). Os `[REFINAR]` originais
+Quarta onda do [PLANO.md](./PLANO.md) (Tasks 11–15). Os `[REFINAR]` originais
 foram fechados num refino com o usuário e o desenho ficou gravado na Task 11. Sem
 migração Alembic (todos os campos usados já existiam) e sem novas dependências.
 
@@ -393,11 +393,11 @@ migração Alembic (todos os campos usados já existiam) e sem novas dependênci
   passando, 15 suites), `npm run lint` (0 erros; 3 warnings pré-existentes do baseline em
   `LogEntryForm`/`DiaryPage`) e `npm run build` (ok). O endpoint `GET /stats/by-week`
   permanece na API (sem uso no front agora). (Tasks 11–15 marcadas como concluídas no
-  [PLANO.md](./docs/PLANO.md).)
+  [PLANO.md](./PLANO.md).)
 
 ### Lote 7 — Onda 1 do plano: seleção com cor + registro rápido no diário (28/10/2026)
 
-Primeira onda do [PLANO.md](./docs/PLANO.md). A Task 1 (editar lata pela UI do catálogo)
+Primeira onda do [PLANO.md](./PLANO.md). A Task 1 (editar lata pela UI do catálogo)
 foi descartada por decisão do usuário — o backend dela (`PATCH /monsters/{id}` parcial)
 permanece, só o fluxo de UI não entra.
 

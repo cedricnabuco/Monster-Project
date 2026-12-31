@@ -37,7 +37,7 @@ diário de consumo e um painel de estatísticas que evolui a cada registro.
   (e por semana) usam o **dia local** (mesmo critério do diário).
 
 > 💡 As ideias futuras e o backlog do projeto estão em
-> [BACKLOG.md](./BACKLOG.md).
+> [docs/BACKLOG.md](./docs/BACKLOG.md).
 
 ---
 
@@ -114,7 +114,19 @@ Monster-Project/
 ├── frontend/           # PWA React + Vite + TypeScript
 │   ├── src/
 │   └── package.json
-├── docker-compose.yml  # backend + Postgres para desenvolvimento
+├── docs/               # README é o ponto de entrada; detalhes aqui
+│   ├── BACKLOG.md      # ideias e funcionalidades planejadas
+│   ├── CHANGELOG.md    # o que já foi entregue (linha do tempo)
+│   ├── PLANO.md        # backlog organizado em ondas de entrega
+│   └── FRONTEND.md     # identidade visual e telas
+├── infra/
+│   └── docker-compose.yml  # backend + Postgres para desenvolvimento
+├── scripts/
+│   ├── start-app.bat   # duplo-clique: sobe backend+frontend na rede local
+│   └── start-app.ps1
+├── assets/
+│   └── font/           # fonte da marca (Green Energy)
+├── vercel.json         # deploy multi-serviço na Vercel
 └── README.md
 ```
 

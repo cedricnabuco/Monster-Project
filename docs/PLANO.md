@@ -1,12 +1,12 @@
 # Plano de Implementação — Monster Project 🖤⚡
 
-Este documento organiza o [BACKLOG](../BACKLOG.md) em **ondas de entrega** com ordem
+Este documento organiza o [BACKLOG](./BACKLOG.md) em **ondas de entrega** com ordem
 de implementação. É a **fonte de verdade** enquanto as tarefas são refinadas e
 removidas antes de começar a implementar — edite aqui conforme for decidindo o que
 entra e o que sai.
 
-> O que **já foi feito** está no [CHANGELOG](../CHANGELOG.md).
-> As ideias cruas e a priorização aproximada ficam no [BACKLOG](../BACKLOG.md).
+> O que **já foi feito** está no [CHANGELOG](./CHANGELOG.md).
+> As ideias cruas e a priorização aproximada ficam no [BACKLOG](./BACKLOG.md).
 > A visão geral e as instruções de uso estão no [README](../README.md).
 
 ## 🏷️ Status das tarefas (legenda)
@@ -14,7 +14,7 @@ entra e o que sai.
 Cada tarefa é marcada com uma checkbox indicando seu estado:
 
 - `- [ ]` **A fazer** — ainda será implementada.
-- `- [x]` **Feita** — já concluída (o detalhe entra no [CHANGELOG](../CHANGELOG.md)).
+- `- [x]` **Feita** — já concluída (o detalhe entra no [CHANGELOG](./CHANGELOG.md)).
 - `- [~]` **Não será feita** — descartada de propósito; o título fica ~~riscado~~.
 
 > O status fica no título de cada task (ex.: `### - [ ] Task 1 — ...`). Atualize a
@@ -382,7 +382,7 @@ internacional/raro aparece como destaque.
 > **❄️ Feature congelada (decisão do usuário).** Depois de implementar o botão único de
 > exportar, o usuário avaliou que não usaria a função e pediu para **congelá-la**: o
 > botão foi **removido da UI** das Estatísticas. A onda não é descartada — deve ser
-> **descongelada** numa fase futura (anotado no [BACKLOG](../BACKLOG.md)).
+> **descongelada** numa fase futura (anotado no [BACKLOG](./BACKLOG.md)).
 >
 > **O que permanece em disco (desplugado, pronto pra descongelar):**
 > - Backend: `routers/export.py` e os endpoints `GET /export/json` + `GET /export/csv`.
@@ -405,7 +405,7 @@ CSV") por um único botão "Exportar" que abre um menu com os formatos. **FRONT*
 
 ### - [~] ~~Task 17 — 💡 Implementar importação de dados~~
 > **Não será feita agora** (decisão do usuário). Segue a mesma sorte do resto da onda:
-> congelada para uma fase futura (ver [BACKLOG](../BACKLOG.md)).
+> congelada para uma fase futura (ver [BACKLOG](./BACKLOG.md)).
 
 **Objetivo (adiado):** reimportar um JSON exportado para restaurar/migrar, com validação
 de schema. **AMBOS**.

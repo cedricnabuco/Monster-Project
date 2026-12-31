@@ -7,7 +7,7 @@ posteriores de maior esforço).
 > O que **já foi feito** (funcionalidades entregues, correções, migrações e decisões de
 > arquitetura consolidadas) está registrado no [CHANGELOG.md](./CHANGELOG.md).
 > As funcionalidades do núcleo (MVP) e as instruções de uso estão no
-> [README](./README.md).
+> [README](../README.md).
 
 ---
 
