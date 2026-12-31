@@ -58,10 +58,14 @@ export default function PodiumCard({
   monster,
   rank,
   consumptionCount,
+  from,
 }: {
   monster: Monster
   rank: number
   consumptionCount: number | null
+  // Rota de origem repassada no state da navegação (ex.: '/ranking'), para o
+  // botão voltar do detalhe retornar à tela correta.
+  from?: string
 }) {
   const size = POSITION_SIZES[rank] ?? POSITION_SIZES[3]
   const hasPhoto = Boolean(monster.background_image)
@@ -74,6 +78,7 @@ export default function PodiumCard({
     return (
       <Link
         to={`/monsters/${monster.id}`}
+        state={from ? { from } : undefined}
         aria-label={`${rank}º lugar: ${monster.name}`}
         className={`group relative flex ${size.card} flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-monster-surface bg-cover bg-center transition-shadow`}
         style={{
@@ -132,6 +137,7 @@ export default function PodiumCard({
   return (
     <Link
       to={`/monsters/${monster.id}`}
+      state={from ? { from } : undefined}
       aria-label={`${rank}º lugar: ${monster.name}`}
       className={`group relative flex ${size.card} flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border bg-gradient-to-br from-monster-surface-2 to-monster-surface px-4 py-5 text-center transition-shadow sm:gap-3`}
       style={{
