@@ -4,6 +4,7 @@ import CatalogControls from '../components/CatalogControls'
 import CatalogFilterBar from '../components/CatalogFilterBar'
 import MonsterCard from '../components/MonsterCard'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
+import { usePersistentState } from '../hooks/usePersistentState'
 import type { ConsumptionLog, Monster } from '../types'
 import {
   distinctLines,
@@ -23,11 +24,17 @@ export default function CatalogPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [criteria, setCriteria] = useState<CatalogFilterCriteria>({
-    mode: 'national',
-  })
-  const [sortKey, setSortKey] = useState<CatalogSortKey>('stars')
-  const [grouped, setGrouped] = useState(false)
+  // Estado de UI persistido em sessionStorage: sobrevive à remontagem da
+  // página (Layout key={pathname}) ao voltar do detalhe de uma lata.
+  const [criteria, setCriteria] = usePersistentState<CatalogFilterCriteria>(
+    'catalog:criteria',
+    { mode: 'national' },
+  )
+  const [sortKey, setSortKey] = usePersistentState<CatalogSortKey>(
+    'catalog:sortKey',
+    'stars',
+  )
+  const [grouped, setGrouped] = usePersistentState('catalog:grouped', false)
 
   async function load() {
     setLoading(true)
@@ -127,7 +134,7 @@ export default function CatalogPage() {
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
                     {group.monsters.map((m) => (
-                      <MonsterCard key={m.id} monster={m} reveal />
+                      <MonsterCard key={m.id} monster={m} reveal from="/" />
                     ))}
                   </div>
                 </div>
@@ -136,7 +143,7 @@ export default function CatalogPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3">
               {sorted.map((m) => (
-                <MonsterCard key={m.id} monster={m} reveal />
+                <MonsterCard key={m.id} monster={m} reveal from="/" />
               ))}
             </div>
           )}

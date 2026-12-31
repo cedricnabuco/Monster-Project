@@ -157,6 +157,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllMocks()
   cleanup()
+  // O estado de UI agora persiste em sessionStorage; limpa para isolar os
+  // testes (senão o modo/critério vaza entre casos).
+  sessionStorage.clear()
 })
 
 describe('RankingPage — alternância de critério', () => {
@@ -272,5 +275,38 @@ describe('RankingPage — botão Internacional', () => {
     expect(botaoInternacional.getAttribute('aria-pressed')).toBe('false')
     expect(queryByRole('button', { name: 'Nota' })).not.toBeNull()
     expect(queryByRole('button', { name: 'Consumo' })).not.toBeNull()
+  })
+})
+
+describe('RankingPage — persistência do estado (sessionStorage)', () => {
+  it('restaura modo internacional e critério ao remontar', async () => {
+    const first = renderPage()
+    await flushPromises()
+
+    // Escolhe "Consumo" (nacional) e depois liga "Internacional".
+    fireEvent.click(first.getByRole('button', { name: 'Consumo' }))
+    await flushPromises()
+    fireEvent.click(first.getByRole('button', { name: 'Internacional' }))
+    await flushPromises()
+    first.unmount()
+
+    // Remonta: o modo internacional deve voltar ativo (trava em "Por nota",
+    // então o seletor de critério não aparece), com só internacionais.
+    const second = renderPage()
+    await flushPromises()
+
+    const botao = second.getByRole('button', { name: 'Internacional' })
+    expect(botao.getAttribute('aria-pressed')).toBe('true')
+    expect(second.queryByRole('button', { name: 'Nota' })).toBeNull()
+    expect(second.queryByText('Nota Alta')).toBeNull()
+    expect(second.getByText('Internacional Topo')).toBeTruthy()
+
+    // Ao desligar o internacional, o critério 'consumption' preservado reaparece
+    // selecionado.
+    fireEvent.click(botao)
+    await flushPromises()
+    expect(
+      second.getByRole('button', { name: 'Consumo' }).getAttribute('aria-pressed'),
+    ).toBe('true')
   })
 })

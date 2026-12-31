@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { Monster } from '../types'
 
 // Mock da camada de API usada pela CatalogPage.
@@ -67,6 +67,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllMocks()
   cleanup()
+  // O estado de UI agora persiste em sessionStorage; limpa para isolar os
+  // testes (senão o default nacional/stars vaza entre casos).
+  sessionStorage.clear()
 })
 
 describe('CatalogPage — modo internacional (toggle)', () => {
@@ -100,5 +103,51 @@ describe('CatalogPage — modo internacional (toggle)', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
     expect(getByText('Mango Loco')).toBeTruthy()
     expect(queryByText('Pipeline Punch')).toBeNull()
+  })
+})
+
+describe('CatalogPage — persistência do estado (sessionStorage)', () => {
+  it('restaura o modo internacional ao remontar a página', async () => {
+    const first = renderPage()
+    await flushPromises()
+
+    // Liga o modo internacional e desmonta (simula ir ao detalhe de uma lata).
+    fireEvent.click(first.getByRole('button', { name: 'Modo internacional' }))
+    await flushPromises()
+    expect(first.getByText('Pipeline Punch')).toBeTruthy()
+    first.unmount()
+
+    // Remonta do zero (o Layout remontaria via key={pathname} ao voltar).
+    const second = renderPage()
+    await flushPromises()
+
+    const toggle = second.getByRole('button', { name: 'Modo internacional' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    expect(second.getByText('Pipeline Punch')).toBeTruthy()
+    expect(second.queryByText('Mango Loco')).toBeNull()
+  })
+
+  it('passa a origem "/" no state ao navegar para o detalhe de um card', async () => {
+    // Rota-sonda que expõe o location.state recebido na navegação.
+    function StateProbe() {
+      const location = useLocation()
+      const from = (location.state as { from?: string } | null)?.from ?? 'none'
+      return <div data-testid="from">{from}</div>
+    }
+
+    const { container, getByTestId } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<CatalogPage />} />
+          <Route path="/monsters/:id" element={<StateProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await flushPromises()
+
+    const link = container.querySelector('a[href="/monsters/1"]') as HTMLElement
+    fireEvent.click(link)
+
+    expect(getByTestId('from').textContent).toBe('/')
   })
 })

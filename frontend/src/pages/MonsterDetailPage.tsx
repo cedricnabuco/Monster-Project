@@ -1,13 +1,45 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { getMonster, updateMonster, upsertReview } from '../api/client'
 import StarRating from '../components/StarRating'
 import { ErrorState, Loading } from '../components/StateViews'
 import type { Monster, MonsterUpdate } from '../types'
 
+// Ícone de lápis (o mesmo desenho usado nos cards de consumo do diário),
+// herdando a cor via currentColor.
+function PencilIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable={false}
+      className={className}
+    >
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  )
+}
+
 export default function MonsterDetailPage() {
   const { id } = useParams<{ id: string }>()
   const monsterId = Number(id)
+
+  // Origem da navegação (vinda do state do Link do catálogo/ranking). O botão
+  // voltar retorna à tela correta; sem state (ex.: link direto/refresh) cai no
+  // catálogo.
+  const location = useLocation()
+  const backTo =
+    (location.state as { from?: string } | null)?.from ?? '/'
+  const backLabel =
+    backTo === '/ranking' ? '← Voltar ao ranking' : '← Voltar ao catálogo'
 
   const [monster, setMonster] = useState<Monster | null>(null)
   const [loading, setLoading] = useState(true)
@@ -98,11 +130,11 @@ export default function MonsterDetailPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/" className="text-sm text-monster-muted hover:text-monster-accent">
-        ← Voltar ao catálogo
+      <Link to={backTo} className="text-sm text-monster-muted hover:text-monster-accent">
+        {backLabel}
       </Link>
 
-      <div className="card flex gap-4">
+      <div className="card relative flex gap-4">
         {monster.photo_url ? (
           <img
             src={monster.photo_url}
@@ -140,11 +172,17 @@ export default function MonsterDetailPage() {
             </div>
           </dl>
         </div>
-      </div>
 
-      <button type="button" className="btn-ghost self-start" onClick={startEdit}>
-        Editar dados da lata
-      </button>
+        <button
+          type="button"
+          className="absolute bottom-3 right-3 rounded-full border border-monster-border p-2 text-monster-muted hover:border-monster-accent hover:text-monster-accent"
+          aria-label="Editar dados da lata"
+          title="Editar dados da lata"
+          onClick={startEdit}
+        >
+          <PencilIcon />
+        </button>
+      </div>
 
       {editing && (
         <form onSubmit={saveEdit} className="card grid grid-cols-1 gap-3 sm:grid-cols-2">

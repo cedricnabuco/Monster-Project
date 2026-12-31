@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listLogs, listMonsters } from '../api/client'
 import { useFlipReorder } from '../hooks/useFlipReorder'
+import { usePersistentState } from '../hooks/usePersistentState'
 import PodiumCard, { BRAND_ACCENT, ConsumptionBadge } from '../components/PodiumCard'
 import StarRating from '../components/StarRating'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
@@ -18,11 +19,18 @@ export default function RankingPage() {
   const [error, setError] = useState<string | null>(null)
   // Critério de ordenação; default 'rating' preserva o comportamento histórico
   // do pódio (por estrelas). Alterna para 'consumption' pelo seletor no topo.
-  const [criterion, setCriterion] = useState<RankingCriterion>('rating')
+  // Persistido para sobreviver à remontagem ao voltar do detalhe.
+  const [criterion, setCriterion] = usePersistentState<RankingCriterion>(
+    'ranking:criterion',
+    'rating',
+  )
   // Modo nacional/internacional, espelhando o botão do catálogo. No modo
   // internacional o ranking trava em "Por nota"; o estado 'criterion' é
   // preservado para que a escolha do usuário volte ao alternar para nacional.
-  const [mode, setMode] = useState<'national' | 'international'>('national')
+  const [mode, setMode] = usePersistentState<'national' | 'international'>(
+    'ranking:mode',
+    'national',
+  )
 
   useEffect(() => {
     async function load() {
@@ -153,6 +161,7 @@ export default function RankingPage() {
                   monster={m}
                   rank={index + 1}
                   consumptionCount={byConsumption ? counts.get(m.id) ?? 0 : null}
+                  from="/ranking"
                 />
               </div>
             ))}
@@ -170,6 +179,7 @@ export default function RankingPage() {
                   <li key={m.id} ref={registerFlip(String(m.id))}>
                     <Link
                       to={`/monsters/${m.id}`}
+                      state={{ from: '/ranking' }}
                       className="card flex items-center gap-3 transition-colors hover:border-monster-accent hover:shadow-neon"
                     >
                       <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full border border-monster-border text-lg font-bold text-monster-accent">

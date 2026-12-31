@@ -8,13 +8,20 @@ interface MonsterCardProps {
   // da borda de baixo até o meio da tela; reverte ao rolar de volta). Ver
   // useScrollProgress. Omitido/false: card estático, sem animação de entrada.
   reveal?: boolean
+  // Rota de origem repassada no state da navegação, para o botão voltar do
+  // detalhe retornar à tela correta (ex.: '/' no catálogo). Omitido: sem state.
+  from?: string
 }
 
 // Fallback image used when a monster has no photo_url. Served from
 // frontend/public/images (see frontend/public/images/README.md).
 const FALLBACK_IMAGE = '/images/logoVerde-Bpreta.jpg'
 
-export default function MonsterCard({ monster, reveal = false }: MonsterCardProps) {
+export default function MonsterCard({
+  monster,
+  reveal = false,
+  from,
+}: MonsterCardProps) {
   const tried = monster.review?.tried ?? false
   // Progresso 0→1 ligado à posição do card na tela (scroll-linked).
   const [revealRef, progress] = useScrollProgress<HTMLAnchorElement>()
@@ -23,6 +30,7 @@ export default function MonsterCard({ monster, reveal = false }: MonsterCardProp
     <Link
       ref={reveal ? revealRef : undefined}
       to={`/monsters/${monster.id}`}
+      state={from ? { from } : undefined}
       style={reveal ? revealStyle(progress) : undefined}
       // Feedback de TOQUE (mobile): ao pressionar, o card "afunda" de leve
       // (scale 0.97) com uma transição rápida — sem depender de hover. O hover
