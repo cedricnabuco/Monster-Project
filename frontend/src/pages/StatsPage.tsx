@@ -23,6 +23,7 @@ import { boostProgress } from '../utils/scrollReveal'
 import GamificationCard from '../components/GamificationCard'
 import HeatmapGrid from '../components/HeatmapGrid'
 import HighlightsCard from '../components/HighlightsCard'
+import { useLock } from '../components/LockContext'
 import PeriodSelector from '../components/PeriodSelector'
 import PhotoGallery from '../components/PhotoGallery'
 import RevealOnScroll from '../components/RevealOnScroll'
@@ -77,6 +78,7 @@ function formatBucketTick(iso: string, bucket: 'day' | 'week' | 'month'): string
 }
 
 export default function StatsPage() {
+  const lockApp = useLock()
   const [period, setPeriod] = useState<StatPeriod>('90d')
 
   const [summary, setSummary] = useState<StatsSummary | null>(null)
@@ -348,6 +350,14 @@ export default function StatsPage() {
           )}
         </>
       )}
+
+      {/* Rodapé: botão discreto para re-bloquear o app (limpa o "lembrar por
+          30 dias" e volta à tela de senha). Ver utils/authGate + App. */}
+      <div className="mt-2 flex justify-center">
+        <button type="button" className="btn-ghost" onClick={lockApp}>
+          Sair
+        </button>
+      </div>
     </section>
   )
 }
