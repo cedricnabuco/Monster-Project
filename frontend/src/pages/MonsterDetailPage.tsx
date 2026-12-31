@@ -5,6 +5,29 @@ import StarRating from '../components/StarRating'
 import { ErrorState, Loading } from '../components/StateViews'
 import type { Monster, MonsterUpdate } from '../types'
 
+// Ícone de lápis (o mesmo desenho usado nos cards de consumo do diário),
+// herdando a cor via currentColor.
+function PencilIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable={false}
+      className={className}
+    >
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  )
+}
+
 export default function MonsterDetailPage() {
   const { id } = useParams<{ id: string }>()
   const monsterId = Number(id)
@@ -111,7 +134,7 @@ export default function MonsterDetailPage() {
         {backLabel}
       </Link>
 
-      <div className="card flex gap-4">
+      <div className="card relative flex gap-4">
         {monster.photo_url ? (
           <img
             src={monster.photo_url}
@@ -149,11 +172,17 @@ export default function MonsterDetailPage() {
             </div>
           </dl>
         </div>
-      </div>
 
-      <button type="button" className="btn-ghost self-start" onClick={startEdit}>
-        Editar dados da lata
-      </button>
+        <button
+          type="button"
+          className="absolute bottom-3 right-3 rounded-full border border-monster-border p-2 text-monster-muted hover:border-monster-accent hover:text-monster-accent"
+          aria-label="Editar dados da lata"
+          title="Editar dados da lata"
+          onClick={startEdit}
+        >
+          <PencilIcon />
+        </button>
+      </div>
 
       {editing && (
         <form onSubmit={saveEdit} className="card grid grid-cols-1 gap-3 sm:grid-cols-2">
