@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { getMonster, updateMonster, upsertReview } from '../api/client'
 import StarRating from '../components/StarRating'
 import { ErrorState, Loading } from '../components/StateViews'
@@ -8,6 +8,15 @@ import type { Monster, MonsterUpdate } from '../types'
 export default function MonsterDetailPage() {
   const { id } = useParams<{ id: string }>()
   const monsterId = Number(id)
+
+  // Origem da navegação (vinda do state do Link do catálogo/ranking). O botão
+  // voltar retorna à tela correta; sem state (ex.: link direto/refresh) cai no
+  // catálogo.
+  const location = useLocation()
+  const backTo =
+    (location.state as { from?: string } | null)?.from ?? '/'
+  const backLabel =
+    backTo === '/ranking' ? '← Voltar ao ranking' : '← Voltar ao catálogo'
 
   const [monster, setMonster] = useState<Monster | null>(null)
   const [loading, setLoading] = useState(true)
@@ -98,8 +107,8 @@ export default function MonsterDetailPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/" className="text-sm text-monster-muted hover:text-monster-accent">
-        ← Voltar ao catálogo
+      <Link to={backTo} className="text-sm text-monster-muted hover:text-monster-accent">
+        {backLabel}
       </Link>
 
       <div className="card flex gap-4">
